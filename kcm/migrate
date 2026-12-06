@@ -1,0 +1,43 @@
+#!/bin/bash
+set -Eeuo pipefail
+umask 077
+[[ $EUID -eq 0 && ${SUDO_UID:-} =~ ^[0-9]+$ && $SUDO_UID -ne 0 ]] || { echo "Utente della sessione non identificato." >&2; exit 1; }
+state=/var/lib/sentinel/install.state
+[[ -f $state && ! -L $state && $(stat -c '%u' "$state") == 0 ]] || { echo "Stato Sentinel non affidabile." >&2; exit 1; }
+grep -Fxq $'AGENTUNIT\tsentinel-polkit-agent.service\t'"$SUDO_UID" "$state" || {
+    echo "L'installazione esistente appartiene a un altro utente o non è attiva." >&2; exit 1;
+}
+for file in /usr/lib/sentinel-helper-kde /usr/lib/sentinel-polkit-agent; do
+    [[ -f $file && ! -L $file && $(stat -c '%u' "$file") == 0 ]] || { echo "File installato non affidabile: $file" >&2; exit 1; }
+    grep -Eq "^CREATED[[:space:]]+$file([[:space:]]|$)" "$state" || { echo "File non gestito dallo stato Sentinel: $file" >&2; exit 1; }
+done
+user=$(getent passwd "$SUDO_UID" | cut -d: -f1)
+[[ -n $user && -S /run/user/$SUDO_UID/bus ]] || { echo "Sessione utente non disponibile." >&2; exit 1; }
+backup=$(mktemp -d /var/lib/sentinel/migration.XXXXXXXX)
+cp -a /usr/lib/sentinel-helper-kde "$backup/helper"
+cp -a /usr/lib/sentinel-polkit-agent "$backup/agent"
+userctl() {
+    runuser -u "$user" -- env XDG_RUNTIME_DIR="/run/user/$SUDO_UID" \
+        DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$SUDO_UID/bus" systemctl --user "$@"
+}
+replace() {
+    local source=$1 destination=$2 temporary
+    temporary=$(mktemp "${destination}.new.XXXXXXXX")
+    install -m 755 "$source" "$temporary"
+    mv -fT "$temporary" "$destination"
+}
+rollback() {
+    echo "Aggiornamento non riuscito: ripristino i binari precedenti." >&2
+    replace "$backup/helper" /usr/lib/sentinel-helper-kde
+    replace "$backup/agent" /usr/lib/sentinel-polkit-agent
+    userctl restart sentinel-polkit-agent.service || echo "Riavvio agente fallito: usare la shell root di recupero." >&2
+}
+trap rollback ERR
+replace /usr/lib/sentinel-kde/payload/target/release/sentinel-helper-kde /usr/lib/sentinel-helper-kde
+replace /usr/lib/sentinel-kde/payload/target/release/sentinel-polkit-agent /usr/lib/sentinel-polkit-agent
+userctl restart sentinel-polkit-agent.service
+userctl is-active --quiet sentinel-polkit-agent.service
+trap - ERR
+rm -f -- "$backup/helper" "$backup/agent"
+rmdir -- "$backup"
+echo "Aggiornamento completato."

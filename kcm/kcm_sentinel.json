@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Name": "Sentinel Confirmation",
+        "Name[it]": "Conferma Sentinel",
+        "Description": "Configure privilege confirmation",
+        "Description[it]": "Configura la conferma dei privilegi",
+        "Icon": "security-high",
+        "FormFactors": ["desktop"]
+    },
+    "X-KDE-Keywords": "Sentinel,polkit,authentication,permissions,security",
+    "X-KDE-Keywords[it]": "Sentinel,polkit,autenticazione,permessi,sicurezza",
+    "X-KDE-System-Settings-Parent-Category": "security-privacy"
+}

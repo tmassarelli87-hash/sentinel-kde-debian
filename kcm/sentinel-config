@@ -1,0 +1,130 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+import json
+import os
+import re
+import stat
+import sys
+import tempfile
+
+import tomlkit
+
+PATH = "/etc/security/sentinel.conf"
+SCHEMA = {
+    "timeout": ("services.polkit-1", "timeout", 30, int, 0, 900),
+    "randomize": ("services.polkit-1", "randomize", True, bool, 0, 0),
+    "remember_seconds": ("services.polkit-1", "remember_seconds", 300, int, 0, 900),
+    "min_display_time_ms": ("general", "min_display_time_ms", 500, int, 0, 5000),
+    "show_process_info": ("general", "show_process_info", True, bool, 0, 0),
+    "dialog_width": ("appearance", "dialog_width", 26, int, 18, 60),
+    "backdrop_opacity": ("appearance", "backdrop_opacity", 55, int, 0, 90),
+    "show_progress": ("appearance", "show_progress", True, bool, 0, 0),
+    "details_expanded": ("appearance", "details_expanded", False, bool, 0, 0),
+    "title": ("appearance", "title", "Authentication Required", str, 1, 256),
+    "message": ("appearance", "message", 'The application "%p" is requesting elevated privileges.', str, 0, 512),
+    "secondary": ("appearance", "secondary", "", str, 0, 256),
+    "sound_name": ("audio", "sound_name", "dialog-warning", str, 0, 80),
+    "on_deny": ("notifications", "on_deny", False, bool, 0, 0),
+    "on_timeout": ("notifications", "on_timeout", False, bool, 0, 0),
+}
+
+
+def section(document, name, create=False):
+    result = document
+    for key in name.split("."):
+        if create and key not in result:
+            result[key] = tomlkit.table()
+        result = result.get(key, {})
+        if not hasattr(result, "get"):
+            raise ValueError(f"Sezione non valida: {name}")
+    return result
+
+
+def read_document():
+    fd = os.open(PATH, os.O_RDONLY | os.O_NOFOLLOW)
+    with os.fdopen(fd, "r", encoding="utf-8") as file:
+        info = os.fstat(file.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+            raise ValueError("Il file di configurazione deve essere regolare e modificabile solo da root.")
+        data = file.read(1_048_577)
+    if len(data) > 1_048_576:
+        raise ValueError("Configurazione troppo grande.")
+    return tomlkit.parse(data), info
+
+
+def values_from(document):
+    document = document.unwrap()
+    values = {}
+    for name, (group, key, default, _, _, _) in SCHEMA.items():
+        if name == "timeout":
+            default = section(document, "general").get("timeout", default)
+        if name == "randomize":
+            default = section(document, "general").get("randomize_buttons", default)
+        if name == "remember_seconds":
+            default = section(document, "general").get("remember_seconds", default)
+        values[name] = section(document, group).get(key, default)
+    return values
+
+
+def validate(values):
+    if not isinstance(values, dict) or set(values) != set(SCHEMA):
+        raise ValueError("Impostazioni mancanti o non riconosciute.")
+    for name, (_, _, _, kind, minimum, maximum) in SCHEMA.items():
+        value = values[name]
+        if type(value) is not kind:
+            raise ValueError(f"Tipo non valido: {name}")
+        if kind is int and not minimum <= value <= maximum:
+            raise ValueError(f"Valore fuori intervallo: {name}")
+        if kind is str and (not minimum <= len(value) <= maximum or "\x00" in value):
+            raise ValueError(f"Testo non valido: {name}")
+    if values["timeout"] and values["min_display_time_ms"] >= values["timeout"] * 1000:
+        raise ValueError("L'attesa minima deve essere inferiore al timeout.")
+    if not re.fullmatch(r"[a-zA-Z0-9_-]*", values["sound_name"]):
+        raise ValueError("Il suono deve essere un nome del tema sonoro, non un percorso.")
+
+
+def write_document(document, info):
+    fd, temporary = tempfile.mkstemp(prefix=".sentinel-conf-", dir="/etc/security")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as file:
+            os.fchmod(file.fileno(), stat.S_IMODE(info.st_mode))
+            os.fchown(file.fileno(), 0, info.st_gid)
+            file.write(tomlkit.dumps(document))
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(temporary, PATH)
+        dirfd = os.open("/etc/security", os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(dirfd)
+        finally:
+            os.close(dirfd)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+
+def main():
+    if len(sys.argv) != 2 or sys.argv[1] not in ("read", "write"):
+        raise ValueError("Operazione non valida.")
+    document, info = read_document()
+    if sys.argv[1] == "read":
+        print(json.dumps(values_from(document)))
+        return
+    if os.geteuid() != 0:
+        raise PermissionError("Il salvataggio richiede privilegi amministrativi.")
+    data = sys.stdin.read(65537)
+    if len(data) > 65536:
+        raise ValueError("Dati troppo grandi.")
+    values = json.loads(data)
+    validate(values)
+    for name, (group, key, _, _, _, _) in SCHEMA.items():
+        section(document, group, True)[key] = values[name]
+    write_document(document, info)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, TypeError, json.JSONDecodeError) as error:
+        print(f"Sentinel: {error}", file=sys.stderr)
+        sys.exit(1)

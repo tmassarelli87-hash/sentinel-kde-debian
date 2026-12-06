@@ -1,0 +1,63 @@
+Sentinel KDE adattato per Debian 13 amd64, Plasma 6 e Wayland
+
+Questo pacchetto contiene Sentinel 0.14.0 (GPL-3.0-or-later), con una
+modifiche all'agente e al modulo PAM per Polkit di Debian. Include
+codice sorgente, licenze e binari compilati su Debian 13 con Qt 6.8.
+Progetto originale: https://github.com/atayoez/sentinel
+
+RISCHI
+La conferma senza password non è un'autenticazione forte: un programma
+eseguito dal tuo stesso utente può aggirare la conferma e ottenere privilegi.
+Non è un confine di sicurezza equivalente alla password né garantisce un
+desktop sicuro come Windows UAC. L'installazione modifica PAM e Polkit a
+livello di sistema e può influire anche sugli altri utenti. Un errore può
+impedire l'autenticazione: conserva una sessione root di recupero già aperta
+e valuta la situazione con gli altri utenti prima di procedere.
+
+Il pacchetto si limita alle azioni Polkit. sudo, su, SSH e altre richieste
+non Polkit non vengono modificati. Le azioni già consentite senza conferma
+e le autorizzazioni temporanee decise da Polkit possono non mostrare un
+nuovo messaggio. Rifiuto e timeout negano la richiesta grafica; senza un
+agente nella sessione, Polkit può negare la richiesta o richiedere un altro
+metodo di autenticazione.
+
+PRIMA DELL'INSTALLAZIONE
+- Verifica di usare Debian 13 amd64, una sessione KDE Wayland locale attiva
+  e un utente già nel gruppo sudo. Non installare su un sistema non fidato.
+- Da un terminale diverso apri e conserva una shell root di recupero:
+    sudo -i
+- Installa la dipendenza grafica (e le altre se lo script le segnala):
+    sudo apt install qml6-module-org-kde-layershell
+- Il pacchetto non viene aggiornato automaticamente e non è firmato.
+
+INSTALLAZIONE
+Da un terminale della sessione grafica, nella directory estratta:
+    bash ./installa.sh
+Conferma solo dopo aver letto l'avviso. Verrà richiesta la password per
+l'installazione; la conferma grafica successiva non la richiede.
+La memorizzazione delle decisioni Sentinel è disabilitata per Polkit.
+
+VERIFICA
+Prova un'azione grafica che richiede Polkit: Rifiuta deve impedirla,
+Accetta deve eseguirla. Se disponibile, pkexec permette una prova:
+    pkexec /usr/bin/id
+In caso di errore non ripetere alla cieca: ripristina come sotto.
+
+DISINSTALLAZIONE
+    bash ./disinstalla.sh
+Controlla che l'agente KDE sia attivo e che le normali richieste richiedano
+nuovamente la password. Il programma originale conserva lo stato in
+/var/lib/sentinel/install.state: non cancellarlo o modificarlo manualmente.
+Il ripristino potrebbe riavviare Polkit e interrompere richieste in corso.
+
+RECUPERO DI EMERGENZA
+Dalla shell root conservata aperta, nella directory estratta:
+    ./packaging-kde/uninstall.sh -y -v
+In caso di errore, consulta lo stato dei servizi, i file PAM preesistenti e
+la documentazione originale prima di modificarli:
+https://github.com/atayoez/sentinel/blob/v0.14.0/docs/src/troubleshooting.md
+
+TEST
+Verificati in VM Debian 13: compilazione Qt 6.8; Accetta, rifiuto,
+timeout e richiesta SSH senza agente; disinstallazione e autenticazione KDE
+con password. Non è stato svolto un audit di sicurezza indipendente.

@@ -1,0 +1,35 @@
+#!/bin/bash
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+cd "$root"
+
+if [[ $(dpkg --print-architecture) != arm64 ]]; then
+    echo "This script requires a native Debian arm64 environment; cross-compilation is not supported." >&2
+    exit 1
+fi
+if [[ $EUID -eq 0 ]]; then
+    echo "Build as an unprivileged user, not root." >&2
+    exit 1
+fi
+if [[ -e "$root/deb-stage" ]]; then
+    echo "Remove or rename the existing deb-stage directory before building." >&2
+    exit 1
+fi
+
+target=aarch64-unknown-linux-gnu
+host=$(rustc -vV | sed -n 's/^host: //p')
+if [[ $host != "$target" ]]; then
+    echo "Native ARM64 Rust toolchain required (found: ${host:-unknown})." >&2
+    exit 1
+fi
+qmake=$(command -v qmake6) || {
+    echo "qmake6 is required; install the Debian Qt 6 development packages." >&2
+    exit 1
+}
+
+export QMAKE="$qmake"
+export CARGO_TARGET_DIR="$root/target"
+cargo build --release --locked --workspace --target "$target"
+export SENTINEL_RELEASE_DIR="$CARGO_TARGET_DIR/$target/release"
+exec bash "$root/kcm/build-deb"

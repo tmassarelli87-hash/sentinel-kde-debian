@@ -1,0 +1,51 @@
+Sentinel KDE con modulo Impostazioni di sistema — Debian 13 amd64 / arm64
+
+ATTENZIONE
+La conferma senza password non equivale a un'autenticazione. Un programma
+eseguito dall'utente può potenzialmente aggirarla e acquisire privilegi.
+Non installare su un sistema condiviso senza il consenso degli altri
+utenti. Tenere aperta una shell root di recupero prima di attivare.
+Il pacchetto non è firmato né è stato sottoposto a audit indipendente.
+
+INSTALLAZIONE
+Da Debian 13 con Plasma 6 Wayland, per amd64:
+    sudo apt install ./sentinel-kde_0.14.0-2_amd64.deb
+Oppure, per arm64:
+    sudo apt install ./sentinel-kde_0.14.0-2_arm64.deb
+L'installazione del pacchetto non cambia PAM e non attiva la funzione.
+Da un terminale della sessione grafica locale attiva, come utente sudo:
+    sentinel-kde-activate
+Leggere l'avviso e confermare. Se era già installata la precedente
+versione adattata per Debian, il comando aggiorna solo agente e interfaccia
+senza cancellare configurazione, stato e backup.
+
+IMPOSTAZIONI
+Aprire Impostazioni di sistema e cercare "Sentinel". Si possono modificare
+timeout, ritardo minimo, memorizzazione facoltativa, posizione dei pulsanti, larghezza, oscuramento,
+dettagli, barra, testi, suono e notifiche. Le modifiche richiedono
+un'autorizzazione Polkit e valgono dalla richiesta successiva.
+Un timeout zero disabilita la scadenza. I campi %u, %s e %p nei testi
+rappresentano utente, servizio e programma. La larghezza è misurata nelle
+unità grafiche KDE e viene limitata alla larghezza dello schermo.
+L'attivazione di "Ricorda" offre nella finestra una casella facoltativa:
+se selezionata, richieste successive compatibili saranno autorizzate senza
+nuova conferma per il tempo scelto. La configurazione predefinita è zero.
+
+Solo Polkit viene modificato; sudo, su e SSH mantengono il comportamento
+originale. Le autorizzazioni temporanee Polkit possono evitare una nuova
+richiesta. Disattivare la visualizzazione del programma rende più difficile
+capire quale processo richiede i privilegi. Un'app con lo stesso utente
+può comunque aggirare la conferma.
+
+RIMOZIONE
+Da un terminale della sessione grafica usata per l'attivazione:
+    sentinel-kde-deactivate
+Verificare che un'azione Polkit richieda nuovamente la password, quindi:
+    sudo apt remove sentinel-kde
+La rimozione viene bloccata finché l'installazione Sentinel risulta attiva.
+Non eliminare /var/lib/sentinel/install.state o i backup PAM.
+In caso di errore, dalla shell root di recupero consultare:
+https://github.com/atayoez/sentinel/blob/v0.14.0/docs/src/troubleshooting.md
+
+Sentinel 0.14.0, Copyright Atay Özcan e collaboratori, GPL-3.0-or-later.
+Sorgenti e licenze sono disponibili nel pacchetto.

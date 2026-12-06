@@ -1,0 +1,49 @@
+# Rust
+/target/
+/crates/*/target/
+**/*.rs.bk
+Cargo.lock.bak
+
+# IDE / editor cruft
+.idea/
+.vscode/
+.claude/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# AUR makepkg artefacts (root-level only — do not match crates/*/src)
+/pkg/
+/src/
+*.pkg.tar.zst
+*.pkg.tar.xz
+/packaging/arch/*.tar.gz
+/packaging/arch/sentinel-*
+# …but .install hooks are source, not build artefacts — keep them tracked.
+# (this glob previously silently swallowed sentinel-cosmic.install, which
+# is why the AUR publish couldn't find it).
+!/packaging/arch/*.install
+
+# Release artefacts
+/dist/
+*.tar.gz
+*.tar.xz
+*.sha256
+
+# Debug
+core
+*.core
+*.log
+
+# Local task scratch
+/TODO
+/.notes/
+
+# cxx-qt qmlls config — generated, contains a machine-local buildDir
+.qmlls.ini
+
+/deb-stage/
+/kcm-build/
+/debian/
+/*.deb

@@ -1,0 +1,78 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+root=$(pwd)
+stage="$root/deb-stage"
+release_dir=${SENTINEL_RELEASE_DIR:-"$root/target/release"}
+arch=$(dpkg --print-architecture)
+version=0.14.0-2
+case "$arch" in
+    amd64) elf_machine='Advanced Micro Devices X86-64' ;;
+    arm64) elf_machine='AArch64' ;;
+    *) echo "Unsupported Debian architecture: $arch" >&2; exit 1 ;;
+esac
+check_elf() {
+    if ! LC_ALL=C readelf -h "$1" | grep -Eq "Machine:[[:space:]]+$elf_machine[[:space:]]*$"; then
+        echo "Wrong ELF architecture or invalid binary: $1 (expected $arch)" >&2
+        exit 1
+    fi
+}
+[[ ! -e $stage ]] || { echo "Remove or rename existing deb-stage before building." >&2; exit 1; }
+for file in libpam_sentinel.so sentinel-polkit-agent sentinel-helper-kde sentinel-broker; do
+    check_elf "$release_dir/$file"
+done
+mkdir -p "$stage/DEBIAN" "$stage/usr/lib/sentinel-kde/payload/target/release" \
+    "$stage/usr/bin" "$stage/usr/share/doc/sentinel-kde" "$root/debian"
+cmake -S kcm -B kcm-build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+cmake --build kcm-build -j2
+DESTDIR="$stage" cmake --install kcm-build
+payload="$stage/usr/lib/sentinel-kde/payload"
+cp -a packaging-kde packaging config "$payload/"
+install -m 644 Cargo.toml LICENSE "$payload/"
+install -m 755 installa.sh disinstalla.sh "$payload/"
+for file in libpam_sentinel.so sentinel-polkit-agent sentinel-helper-kde sentinel-broker; do
+    install -m 755 "$release_dir/$file" "$payload/target/release/$file"
+done
+install -m 755 kcm/migrate "$stage/usr/lib/sentinel-kde/migrate"
+install -m 755 kcm/sentinel-kde-activate "$stage/usr/bin/sentinel-kde-activate"
+install -m 755 kcm/sentinel-kde-deactivate "$stage/usr/bin/sentinel-kde-deactivate"
+install -m 755 kcm/prerm "$stage/DEBIAN/prerm"
+install -m 644 kcm/LEGGIMI.txt "$stage/usr/share/doc/sentinel-kde/LEGGIMI.txt"
+install -m 644 LICENSE "$stage/usr/share/doc/sentinel-kde/copyright"
+tar -czf "$stage/usr/share/doc/sentinel-kde/source.tar.gz" \
+    --exclude=target --exclude=deb-stage --exclude=kcm-build --exclude=debian \
+    Cargo.toml Cargo.lock rust-toolchain.toml crates config packaging packaging-kde kcm \
+    installa.sh disinstalla.sh LICENSE LICENSES
+cat > "$root/debian/control" <<EOF
+Source: sentinel-kde
+Section: admin
+Priority: optional
+Maintainer: Sentinel Debian maintainers
+Standards-Version: 4.7.0
+Package: sentinel-kde
+Architecture: $arch
+Description: KDE privilege confirmation
+EOF
+plugin=$(find "$stage/usr" -name kcm_sentinel.so -print -quit)
+[[ -n $plugin ]] || { echo "KCM plugin missing." >&2; exit 1; }
+check_elf "$plugin"
+depends=$(dpkg-shlibdeps -O -e "$plugin" \
+    -e "$payload/target/release/sentinel-helper-kde" \
+    -e "$payload/target/release/sentinel-polkit-agent" \
+    -e "$payload/target/release/libpam_sentinel.so" \
+    -e "$payload/target/release/sentinel-broker")
+depends=${depends#shlibs:Depends=}
+cat > "$stage/DEBIAN/control" <<EOF
+Package: sentinel-kde
+Version: $version
+Architecture: $arch
+Maintainer: Sentinel Debian maintainers
+Section: admin
+Priority: optional
+Depends: $depends, python3, python3-tomlkit, sudo, polkitd, pkexec, dbus-user-session, plasma-workspace, systemsettings, qt6-wayland, qml6-module-org-kde-layershell, qml6-module-org-kde-kirigami, qml6-module-org-kde-desktop, qml6-module-org-kde-kcmutils, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-window
+Recommends: libnotify-bin
+Description: KDE Plasma privilege confirmation and settings module
+ Optional passwordless Polkit confirmation for the selected local KDE user.
+ Activating this feature weakens authentication and is a separate step.
+EOF
+dpkg-deb --root-owner-group --build "$stage" "$root/sentinel-kde_${version}_${arch}.deb"

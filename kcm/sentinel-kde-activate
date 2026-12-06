@@ -1,0 +1,13 @@
+#!/bin/bash
+set -euo pipefail
+[[ $EUID -ne 0 ]] || { echo "Avvia senza sudo dalla sessione KDE Wayland." >&2; exit 1; }
+cd /usr/lib/sentinel-kde/payload
+if sudo test -e /var/lib/sentinel/install.state; then
+    echo "Installazione precedente rilevata: verranno aggiornati agente e finestra, preservando configurazione e stato."
+    echo "La conferma senza password non protegge dai programmi eseguiti dal tuo utente."
+    read -r -p "Scrivi CONFERMO per continuare: " answer
+    [[ $answer == CONFERMO ]] || { echo "Operazione annullata." >&2; exit 1; }
+    sudo /usr/lib/sentinel-kde/migrate
+else
+    exec bash ./installa.sh
+fi

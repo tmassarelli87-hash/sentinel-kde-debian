@@ -1,0 +1,25 @@
+[package]
+name = "pam-sentinel"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+description = "PAM module for graphical privilege-escalation confirmation"
+
+[lib]
+name = "pam_sentinel"
+crate-type = ["cdylib"]
+
+[dependencies]
+pam-bindings = "0.3"
+sentinel-shared = { path = "../sentinel-shared" }
+sentinel-broker-proto = { path = "../sentinel-broker-proto" }
+log.workspace = true
+nix.workspace = true
+# Blocking system-bus client for the agent bypass handshake (pure Rust, no
+# libdbus build dep). Default features give the async-io backend + blocking API.
+zbus = "5"
+
+[build-dependencies]

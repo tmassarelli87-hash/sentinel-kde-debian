@@ -1,0 +1,37 @@
+Compilazione del pacchetto Sentinel KDE per Debian 13 ARM64
+
+Usare una macchina o VM Debian 13 arm64 con KDE Plasma 6. Lo script
+compila nativamente; non supporta la cross-compilazione da amd64.
+Non eseguirlo come root. La compilazione non installa ne' attiva Sentinel.
+
+Installare gli strumenti di compilazione:
+
+  sudo apt update
+  sudo apt install build-essential binutils dpkg-dev pkg-config cmake \
+    extra-cmake-modules libpam0g-dev libxkbcommon-dev libwayland-dev \
+    libfontconfig1-dev libfreetype6-dev qt6-base-dev qt6-declarative-dev \
+    qt6-base-private-dev qt6-declarative-private-dev libkf6coreaddons-dev \
+    libkf6kcmutils-dev libclang-dev qmake6 rustc cargo
+
+Il progetto richiede Rust 1.85 o successivo; alcune dipendenze possono
+richiedere una versione piu' recente. Se Cargo segnala una versione troppo
+vecchia, usare una toolchain Rust stabile aggiornata per ARM64.
+Cargo deve poter scaricare le dipendenze indicate nel file Cargo.lock.
+
+Dalla radice dei sorgenti:
+
+  bash kcm/build-deb-arm64
+
+Il risultato e' sentinel-kde_0.14.0-2_arm64.deb nella stessa directory.
+Per ricompilare, rinominare o rimuovere prima la directory deb-stage.
+L'installazione e l'attivazione sono descritte in kcm/LEGGIMI.txt.
+Se e' gia' installata la precedente build arm64 che rifiutava
+l'attivazione, aggiornare al pacchetto ricompilato:
+
+  sudo apt install ./sentinel-kde_0.14.0-2_arm64.deb
+
+ATTENZIONE: la conferma senza password indebolisce la sicurezza e non e'
+equivalente all'autenticazione. Prima dell'uso su sistemi reali eseguire
+test completi in una VM ARM64, compresi attivazione, approvazione, rifiuto,
+timeout, disattivazione e ripristino. Il pacchetto non e' firmato ne'
+sottoposto ad audit indipendente.
