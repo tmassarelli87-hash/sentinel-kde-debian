@@ -13,7 +13,7 @@ name = "pam_sentinel"
 crate-type = ["cdylib"]
 
 [dependencies]
-pam-bindings = "0.3"
+pam-bindings = "0.4"
 sentinel-shared = { path = "../sentinel-shared" }
 sentinel-broker-proto = { path = "../sentinel-broker-proto" }
 log.workspace = true
