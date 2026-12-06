@@ -62,6 +62,6 @@ jobs:
       # Land the same SARIF in the repo's Security tab so findings
       # appear next to CodeQL alerts.
       - name: Upload to code-scanning
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: results.sarif
