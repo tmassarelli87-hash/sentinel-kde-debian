@@ -123,40 +123,28 @@ impl Request {
             randomize: args.cfg.randomize_buttons,
             sound_name: args.cfg.sound_name.clone(),
             remember_secs: args.remember_secs,
-            process_exe: args.cfg.show_process_info.then(|| args.process_exe.map(str::to_string)).flatten(),
-            process_cmdline: args.cfg.show_process_info.then(|| args.process_cmdline.map(str::to_string)).flatten(),
-            process_pid: args.cfg.show_process_info.then_some(args.process_pid).flatten(),
-            process_cwd: args.cfg.show_process_info.then(|| args.process_cwd.map(str::to_string)).flatten(),
+            process_exe: args
+                .cfg
+                .show_process_info
+                .then(|| args.process_exe.map(str::to_string))
+                .flatten(),
+            process_cmdline: args
+                .cfg
+                .show_process_info
+                .then(|| args.process_cmdline.map(str::to_string))
+                .flatten(),
+            process_pid: args
+                .cfg
+                .show_process_info
+                .then_some(args.process_pid)
+                .flatten(),
+            process_cwd: args
+                .cfg
+                .show_process_info
+                .then(|| args.process_cwd.map(str::to_string))
+                .flatten(),
             requesting_user: args.requesting_user.map(str::to_string),
             action: Some(args.action_id.to_string()),
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn process_information_respects_configuration() {
-        let mut cfg = sentinel_shared::Document::defaults().for_service(POLKIT_PAM_SERVICE);
-        for enabled in [true, false] {
-            cfg.show_process_info = enabled;
-            let request = Request::for_action(ForAction {
-                action_id: "example.action",
-                cfg: &cfg,
-                remember_secs: 0,
-                username: "tester",
-                process_exe: Some("/usr/bin/example"),
-                process_cmdline: Some("example --test"),
-                process_pid: Some(123),
-                process_cwd: Some("/tmp"),
-                requesting_user: Some("tester"),
-            });
-            assert_eq!(request.process_exe.is_some(), enabled);
-            assert_eq!(request.process_cmdline.is_some(), enabled);
-            assert_eq!(request.process_pid.is_some(), enabled);
-            assert_eq!(request.process_cwd.is_some(), enabled);
         }
     }
 }
@@ -251,4 +239,32 @@ pub async fn run(req: Request) -> Result<Verdict, HelperError> {
 
     let _ = child.wait().await;
     verdict.ok_or(HelperError::NoOutput)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn process_information_respects_configuration() {
+        let mut cfg = sentinel_shared::Document::defaults().for_service(POLKIT_PAM_SERVICE);
+        for enabled in [true, false] {
+            cfg.show_process_info = enabled;
+            let request = Request::for_action(ForAction {
+                action_id: "example.action",
+                cfg: &cfg,
+                remember_secs: 0,
+                username: "tester",
+                process_exe: Some("/usr/bin/example"),
+                process_cmdline: Some("example --test"),
+                process_pid: Some(123),
+                process_cwd: Some("/tmp"),
+                requesting_user: Some("tester"),
+            });
+            assert_eq!(request.process_exe.is_some(), enabled);
+            assert_eq!(request.process_cmdline.is_some(), enabled);
+            assert_eq!(request.process_pid.is_some(), enabled);
+            assert_eq!(request.process_cwd.is_some(), enabled);
+        }
+    }
 }

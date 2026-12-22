@@ -40,6 +40,10 @@ core
 /TODO
 /.notes/
 
+# BMAD / Copilot scratch artifacts
+/.agents/
+/skills-lock.json
+
 # cxx-qt qmlls config — generated, contains a machine-local buildDir
 .qmlls.ini
 

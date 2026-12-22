@@ -8,7 +8,7 @@
 // Every text element that shows controller-supplied strings forces
 // `Text.PlainText`: the requesting process's exe/cmdline/cwd are
 // attacker-influenceable and Qt's default `Text.AutoText` would render
-// HTML-looking input as rich text (markup, links, <img> loads, prompt
+// HTML-looking input as rich text (markup, links,  loads, prompt
 // spoofing).
 
 import QtQuick
@@ -20,10 +20,8 @@ import org.sentinel.kde 1.0
 Item {
     id: rootItem
 
-    // Capture the destructive color from the *default* theme here so the Deny
-    // button can apply it under `Theme.inherit: false` without a binding loop
-    // (referencing Theme.negativeTextColor from inside the button's own
-    // overridden theme makes qqc2-desktop-style recompute forever).
+    // Destructive color captured from the default theme so the Deny button
+    // can apply it under `Theme.inherit: false` without a binding loop.
     readonly property color destructiveColor: Kirigami.Theme.negativeTextColor
 
     DialogController {
@@ -46,42 +44,34 @@ Item {
         onActivated: ctrl.deny()
     }
 
-    // Translucent backdrop covering the whole surface (the full output in
-    // layer-shell mode; the window in windowed mode).
+    // Translucent backdrop covering the whole surface.
     Rectangle {
         anchors.fill: parent
         color: Qt.rgba(0, 0, 0, ctrl.backdropOpacity)
     }
 
-    QQC2.Control {
+    // Modern elevated card using Kirigami.Card instead of a plain Control.
+    Kirigami.Card {
         id: card
         anchors.centerIn: parent
-        width: Math.min(parent.width - Kirigami.Units.gridUnit * 2,
+        width: Math.min(parent.width - Kirigami.Units.gridUnit * 4,
                         Kirigami.Units.gridUnit * ctrl.dialogWidth)
-        padding: Kirigami.Units.largeSpacing * 2
-
-        background: Kirigami.ShadowedRectangle {
-            color: Kirigami.Theme.backgroundColor
-            // Toolkit-standard radius (Kirigami.Units, since KF 6.2) shared by
-            // Kirigami's own cards/buttons — tracks the theme instead of a
-            // magic number, and inherits a future system setting for free.
-            radius: Kirigami.Units.cornerRadius
-            border.width: 1
-            // A subtle outline derived from the text color. (Kirigami.Theme
-            // has no `separatorColor` — binding it yields `undefined`.)
-            border.color: Qt.rgba(Kirigami.Theme.textColor.r,
-                                  Kirigami.Theme.textColor.g,
-                                  Kirigami.Theme.textColor.b, 0.15)
-            shadow.size: 24
-            shadow.yOffset: 8
-            shadow.color: Qt.rgba(0, 0, 0, 0.45)
-        }
 
         contentItem: ColumnLayout {
             spacing: Kirigami.Units.largeSpacing
+            Layout.alignment: Qt.AlignCenter
+
+            // Context icon above the title.
+            Kirigami.Icon {
+                source: "dialog-password"
+                Layout.preferredWidth: Kirigami.Units.iconSizes.large
+                Layout.preferredHeight: Kirigami.Units.iconSizes.large
+                color: Kirigami.Theme.accentColor
+                Layout.alignment: Qt.AlignHCenter
+            }
 
             Kirigami.Heading {
-                level: 2
+                level: 1
                 text: ctrl.title
                 textFormat: Text.PlainText
                 Layout.fillWidth: true
@@ -96,6 +86,8 @@ Item {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
+                color: Kirigami.Theme.textColor
+                opacity: 0.9
             }
 
             // Requesting process: icon + executable path, with expandable
@@ -116,13 +108,32 @@ Item {
                             fallback: "system-lock-screen"
                             Layout.preferredWidth: Kirigami.Units.iconSizes.large
                             Layout.preferredHeight: Kirigami.Units.iconSizes.large
+                            color: Kirigami.Theme.textColor
                         }
-                        QQC2.Label {
-                            text: ctrl.processExe
-                            textFormat: Text.PlainText
+
+                        ColumnLayout {
                             Layout.fillWidth: true
-                            elide: Text.ElideMiddle
-                            font.family: "monospace"
+                            spacing: 0
+
+                            QQC2.Label {
+                                text: ctrl.processExe
+                                textFormat: Text.PlainText
+                                Layout.fillWidth: true
+                                elide: Text.ElideMiddle
+                                font.family: "monospace"
+                                font.weight: Font.DemiBold
+                                color: Kirigami.Theme.textColor
+                            }
+                            QQC2.Label {
+                                text: ctrl.requestingUser.length > 0
+                                    ? ctrl.translate("detail-requested-by") + ": " + ctrl.requestingUser
+                                    : ""
+                                textFormat: Text.PlainText
+                                visible: ctrl.requestingUser.length > 0
+                                font.pixelSize: Kirigami.Units.smallFont.pixelSize
+                                color: Kirigami.Theme.textColor
+                                opacity: 0.6
+                            }
                         }
                     }
 
@@ -131,12 +142,13 @@ Item {
                         flat: true
                         text: ctrl.showDetails ? ctrl.translate("hide-details") : ctrl.translate("show-details")
                         onClicked: ctrl.toggleDetails()
+                        Layout.alignment: Qt.AlignLeft
                     }
 
                     QQC2.ScrollView {
                         visible: ctrl.showDetails
                         Layout.fillWidth: true
-                        Layout.preferredHeight: Kirigami.Units.gridUnit * 11
+                        Layout.preferredHeight: Kirigami.Units.gridUnit * 9
                         clip: true
                         contentWidth: availableWidth
 
@@ -181,28 +193,32 @@ Item {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
-                opacity: 0.8
+                opacity: 0.75
             }
 
             // Auto-deny progress + countdown (only when a timeout is set).
-            QQC2.ProgressBar {
-                visible: ctrl.timeoutSecs > 0 && ctrl.showProgress
-                Layout.fillWidth: true
-                from: 0
-                to: 1
-                value: ctrl.progressFraction
-            }
-            QQC2.Label {
+            RowLayout {
                 visible: ctrl.timeoutSecs > 0
-                text: ctrl.translate("auto-deny-in").arg(ctrl.remainingSecs)
                 Layout.fillWidth: true
-                horizontalAlignment: Text.AlignHCenter
-                opacity: 0.7
+                spacing: Kirigami.Units.smallSpacing
+
+                QQC2.ProgressBar {
+                    visible: ctrl.showProgress
+                    Layout.fillWidth: true
+                    from: 0
+                    to: 1
+                    value: ctrl.progressFraction
+                }
+                QQC2.Label {
+                    text: ctrl.translate("auto-deny-in").arg(ctrl.remainingSecs)
+                    font.pixelSize: Kirigami.Units.smallFont.pixelSize
+                    color: Kirigami.Theme.textColor
+                    opacity: 0.7
+                }
             }
 
             // "Remember" opt-in checkbox — only shown when the backend
-            // passes a non-zero remember window. Ticking it makes the
-            // verdict carry the opt-in so repeats skip the dialog.
+            // passes a non-zero remember window.
             QQC2.CheckBox {
                 visible: ctrl.rememberOffered
                 text: ctrl.rememberLabel
@@ -233,8 +249,6 @@ Item {
                     icon.name: "dialog-cancel"
                     Layout.fillWidth: true
                     onClicked: ctrl.deny()
-                    // Destructive tint (sourced from rootItem to avoid a
-                    // self-referential binding loop — see destructiveColor).
                     Kirigami.Theme.inherit: false
                     Kirigami.Theme.textColor: rootItem.destructiveColor
                 }

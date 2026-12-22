@@ -4,6 +4,7 @@ set -euo pipefail
 cd -- "$(dirname -- "$0")"
 
 fail() { printf 'Errore: %s\n' "$*" >&2; exit 1; }
+step() { printf '==> %s\n' "$*"; }
 
 [[ $EUID -ne 0 ]] || fail "Avvia lo script come utente grafico, senza sudo."
 [[ -t 0 ]] || fail "Esegui lo script da un terminale interattivo."
@@ -24,12 +25,76 @@ id -nG | tr ' ' '\n' | grep -Fxq sudo ||
 systemctl --user is-active --quiet graphical-session.target ||
     fail "La sessione grafica systemd non è attiva."
 
-for package in polkitd qt6-wayland qml6-module-org-kde-layershell \
-    qml6-module-org-kde-kirigami qml6-module-org-kde-desktop \
-    qml6-module-qtquick-controls qml6-module-qtquick-layouts; do
-    [[ $(dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null || true) == installed ]] ||
-        fail "Dipendenza mancante: $package. Consulta LEGGIMI.txt."
-done
+# -------------- dipendenze di sistema (sistema vergine) --------------
+
+ensure_apt_installed() {
+    local pkgs=("$@")
+    local missing=()
+    for p in "${pkgs[@]}"; do
+        if [[ $(dpkg-query -W -f='${db:Status-Status}' "$p" 2>/dev/null || true) != "install ok installed" ]]; then
+            missing+=("$p")
+        fi
+    done
+    if (( ${#missing[@]} > 0 )); then
+        step "Installo dipendenze mancanti: ${missing[*]}"
+        sudo -A apt-get update -qq
+        sudo -A apt-get install -y --no-install-recommends "${missing[@]}"
+    fi
+}
+
+step "Verifico e installo le dipendenze di sistema…"
+
+# Strumenti di compilazione (build-essential copre gcc, g++, make, dpkg-dev)
+ensure_apt_installed \
+    build-essential pkg-config libpam0g-dev \
+    libxkbcommon-dev libwayland-dev libfontconfig1-dev libfreetype6-dev \
+    mold git tar gzip curl ca-certificates
+
+# Qt6 / KF6 per la compilazione di sentinel-helper-kde (cxx-qt)
+ensure_apt_installed \
+    qt6-base-dev qt6-declarative-dev qt6-wayland-dev \
+    kirigami-addons-dev libkf6qqc2desktopstyle-dev liblayershellqtinterface-dev \
+    qt6-qpa-plugins
+
+# Runtime dell'app installata (QML moduli usati da DialogCard + KCM)
+ensure_apt_installed \
+    polkitd \
+    qt6-wayland \
+    qml6-module-org-kde-layershell qml6-module-org-kde-kirigami \
+    qml6-module-org-kde-desktop qml6-module-qtquick-controls qml6-module-qtquick-layouts \
+    kf6-breeze-icon-theme qml6-module-org-kde-breeze
+
+# Rust toolchain (MSRV 1.85; apt su Debian 13 potrebbe essere troppo vecchio)
+if ! command -v cargo >/dev/null 2>&1; then
+    step "Installo Rust toolchain…"
+    if command -v rustup >/dev/null 2>&1; then
+        rustup toolchain install stable
+        export PATH="$HOME/.cargo/bin:$PATH"
+    else
+        sudo -A apt-get install -y --no-install-recommends rustc cargo || true
+        if ! command -v cargo >/dev/null 2>&1; then
+            step "Rust apt non disponibile o troppo vecchio, installo rustup…"
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable
+            export PATH="$HOME/.cargo/bin:$PATH"
+        fi
+    fi
+fi
+
+# Verifica che cargo sia effettivamente disponibile (MSRV >= 1.85)
+if ! command -v cargo >/dev/null 2>&1; then
+    fail "cargo non trovata: installa Rust (MSRV 1.85) prima di procedere."
+fi
+cargo_min_ver_ok=0
+if cargo_ver="$(cargo --version 2>/dev/null | sed -E 's/.*([0-9]+\.[0-9]+\.[0-9]+).*/\1/')"; then
+    cargo_major="${cargo_ver%%.*}"
+    cargo_minor="${cargo_ver#*.}"; cargo_minor="${cargo_minor%%.*}"
+    if [[ "$cargo_major" -gt 1 ]] || { [[ "$cargo_major" -eq 1 && "$cargo_minor" -ge 85 ]]; }; then
+        cargo_min_ver_ok=1
+    fi
+fi
+if [[ $cargo_min_ver_ok -ne 1 ]]; then
+    fail "cargo versione $cargo_ver troppo vecchia: Sentinel richiede MSRV 1.85."
+fi
 
 for binary in libpam_sentinel.so sentinel-polkit-agent sentinel-helper-kde sentinel-broker; do
     [[ -f target/release/$binary ]] || fail "File mancante: $binary."

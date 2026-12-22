@@ -22,19 +22,36 @@ agente nella sessione, Polkit può negare la richiesta o richiedere un altro
 metodo di autenticazione.
 
 PRIMA DELL'INSTALLAZIONE
-- Verifica di usare Debian 13 amd64, una sessione KDE Wayland locale attiva
+- Verifica di usare Debian 13 amd64 (o arm64), una sessione KDE Wayland locale attiva
   e un utente già nel gruppo sudo. Non installare su un sistema non fidato.
 - Da un terminale diverso apri e conserva una shell root di recupero:
     sudo -i
-- Installa la dipendenza grafica (e le altre se lo script le segnala):
-    sudo apt install qml6-module-org-kde-layershell
+- L'installer installa automaticamente tutte le dipendenze mancanti
+  (build-essential, Qt6, KF6, PAM, Rust se necessario). Non devi installarle
+  a mano. Leggi comunque "dipendenze" sotto se qualcosa fallisce.
 - Il pacchetto non viene aggiornato automaticamente e non è firmato.
+
+DIPENDENZE (installate automaticamente dall'installer)
+  Compilazione: build-essential pkg-config libpam0g-dev libxkbcommon-dev
+                libwayland-dev libfontconfig1-dev libfreetype6-dev mold
+                git tar gzip curl ca-certificates
+  Qt6/KF6 (build): qt6-base-dev qt6-declarative-dev qt6-wayland-dev
+                   kirigami-addons-dev libkf6qqc2desktopstyle-dev
+                   liblayershellqtinterface-dev qt6-qpa-plugins
+  Runtime: polkitd qt6-wayland
+           qml6-module-org-kde-layershell qml6-module-org-kde-kirigami
+           qml6-module-org-kde-desktop qml6-module-qtquick-controls
+           qml6-module-qtquick-layouts kf6-breeze-icon-theme
+           qml6-module-org-kde-breeze
+  Toolchain: Rust (MSRV >= 1.85) — installato da rustup se mancante/vecchio.
 
 INSTALLAZIONE
 Da un terminale della sessione grafica, nella directory estratta:
     bash ./installa.sh
-Conferma solo dopo aver letto l'avviso. Verrà richiesta la password per
-l'installazione; la conferma grafica successiva non la richiede.
+L'installer verifica le dipendenze, installa quelle mancanti, controlla
+che Rust soddisfi il MSRV (1.85), poi chiede conferma prima di modificare
+Polkit. Conferma solo dopo aver letto l'avviso. Verrà richiesta la password
+per l'installazione; la conferma grafica successiva non la richiede.
 La memorizzazione delle decisioni Sentinel è disabilitata per Polkit.
 
 VERIFICA
