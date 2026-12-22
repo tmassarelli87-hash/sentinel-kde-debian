@@ -9,8 +9,9 @@ KCM.SimpleKCM {
     implicitWidth: Kirigami.Units.gridUnit * 42
     implicitHeight: Kirigami.Units.gridUnit * 48
 
-    Kirigami.FormLayout {
+    ColumnLayout {
         Layout.fillWidth: true
+        spacing: Kirigami.Units.smallSpacing
 
         // Status banner.
         Kirigami.InlineMessage {
@@ -28,15 +29,20 @@ KCM.SimpleKCM {
         Kirigami.InlineMessage {
             Layout.fillWidth: true
             type: Kirigami.MessageType.Warning
-            text: "La conferma senza password non protegge da programmi eseguiti con il tuo utente."
+            text: qsTr("La conferma senza password non protegge da programmi eseguiti con il tuo utente.")
         }
 
-        // ------------------------------------------------------------------
-        // General section
-        // ------------------------------------------------------------------
-        Kirigami.Heading {
-            text: qsTr("Generale")
+        // Separatore prima delle sezioni.
+        Kirigami.FormLayout {
             Layout.fillWidth: true
+
+            // ------------------------------------------------------------------
+            // General section
+            // ------------------------------------------------------------------
+            Kirigami.Heading {
+                text: qsTr("Generale")
+                Layout.fillWidth: true
+            }
 
             Controls.CheckBox {
                 Kirigami.FormData.label: qsTr("Abilitato")
@@ -79,14 +85,14 @@ KCM.SimpleKCM {
                 onValueModified: kcm.setValue("remember_seconds", value)
                 enabled: !kcm.busy && (kcm.values.remember_enabled ?? (kcm.values.remember_seconds ?? 0 > 0))
             }
-        }
 
-        // ------------------------------------------------------------------
-        // Appearance section
-        // ------------------------------------------------------------------
-        Kirigami.Heading {
-            text: qsTr("Aspetto")
-            Layout.fillWidth: true
+            // ------------------------------------------------------------------
+            // Appearance section
+            // ------------------------------------------------------------------
+            Kirigami.Heading {
+                text: qsTr("Aspetto")
+                Layout.fillWidth: true
+            }
 
             Controls.SpinBox {
                 Kirigami.FormData.label: qsTr("Larghezza finestra (unità KDE):")
@@ -127,14 +133,14 @@ KCM.SimpleKCM {
                 onToggled: kcm.setValue("details_expanded", checked)
                 enabled: !kcm.busy
             }
-        }
 
-        // ------------------------------------------------------------------
-        // Text customization section
-        // ------------------------------------------------------------------
-        Kirigami.Heading {
-            text: qsTr("Testi della finestra")
-            Layout.fillWidth: true
+            // ------------------------------------------------------------------
+            // Text customization section
+            // ------------------------------------------------------------------
+            Kirigami.Heading {
+                text: qsTr("Testi della finestra")
+                Layout.fillWidth: true
+            }
 
             Controls.TextField {
                 Kirigami.FormData.label: qsTr("Titolo:")
@@ -173,14 +179,14 @@ KCM.SimpleKCM {
                 color: Kirigami.Theme.textColor
                 opacity: 0.6
             }
-        }
 
-        // ------------------------------------------------------------------
-        // Notifications section
-        // ------------------------------------------------------------------
-        Kirigami.Heading {
-            text: qsTr("Notifiche")
-            Layout.fillWidth: true
+            // ------------------------------------------------------------------
+            // Notifications section
+            // ------------------------------------------------------------------
+            Kirigami.Heading {
+                text: qsTr("Notifiche")
+                Layout.fillWidth: true
+            }
 
             Controls.CheckBox {
                 Kirigami.FormData.label: qsTr("Rifiuto")
@@ -197,14 +203,14 @@ KCM.SimpleKCM {
                 onToggled: kcm.setValue("on_timeout", checked)
                 enabled: !kcm.busy
             }
-        }
 
-        // ------------------------------------------------------------------
-        // Sound section
-        // ------------------------------------------------------------------
-        Kirigami.Heading {
-            text: qsTr("Suono")
-            Layout.fillWidth: true
+            // ------------------------------------------------------------------
+            // Sound section
+            // ------------------------------------------------------------------
+            Kirigami.Heading {
+                text: qsTr("Suono")
+                Layout.fillWidth: true
+            }
 
             Controls.TextField {
                 Kirigami.FormData.label: qsTr("Nome suono (vuoto = muto):")
@@ -215,25 +221,26 @@ KCM.SimpleKCM {
                 onTextEdited: kcm.setValue("sound_name", text)
                 enabled: !kcm.busy
             }
-        }
 
-        // Footer actions.
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.alignment: Qt.AlignRight
-            spacing: Kirigami.Units.largeSpacing
+            // Footer actions.
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.alignment: Qt.AlignRight
+                Layout.topMargin: Kirigami.Units.largeSpacing
+                spacing: Kirigami.Units.largeSpacing
 
-            Controls.Button {
-                text: qsTr("Ricarica")
-                enabled: !kcm.busy
-                onClicked: kcm.reload()
-            }
+                Controls.Button {
+                    text: qsTr("Ricarica")
+                    enabled: !kcm.busy
+                    onClicked: kcm.reload()
+                }
 
-            Controls.Button {
-                text: qsTr("Salva")
-                flat: false
-                enabled: !kcm.busy
-                onClicked: kcm.applySettings()
+                Controls.Button {
+                    text: qsTr("Salva")
+                    flat: false
+                    enabled: !kcm.busy
+                    onClicked: kcm.applySettings()
+                }
             }
         }
     }
