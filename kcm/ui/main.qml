@@ -6,38 +6,135 @@ import org.kde.kirigami as Kirigami
 import org.kde.kcmutils as KCM
 
 KCM.SimpleKCM {
-    implicitWidth: Kirigami.Units.gridUnit * 42
-    implicitHeight: Kirigami.Units.gridUnit * 48
+    implicitWidth: Kirigami.Units.gridUnit * 70
+    implicitHeight: Kirigami.Units.gridUnit * 70
 
-    ColumnLayout {
-        Layout.fillWidth: true
-        spacing: Kirigami.Units.smallSpacing
+    // Live preview state mirrored from the form values so the preview
+    // card below reacts immediately as the user edits settings.
+    property string previewTheme: kcm.values.theme ?? "system"
+    property int previewDialogWidth: kcm.values.dialog_width ?? 26
+    property real previewBackdrop: (kcm.values.backdrop_opacity ?? 55) / 100.0
+    property bool previewRandomize: kcm.values.randomize ?? true
+    property bool previewShowProgress: kcm.values.show_progress ?? true
+    property bool previewDetails: kcm.values.details_expanded ?? false
+    property bool previewEnabled: kcm.values.enabled ?? true
 
-        // Status banner.
-        Kirigami.InlineMessage {
-            Layout.fillWidth: true
-            visible: kcm.status.length > 0
-            type: kcm.status.toLowerCase().indexOf("errore") !== -1
-                ? Kirigami.MessageType.Error
-                : kcm.status.toLowerCase().indexOf("salvate") !== -1
-                    ? Kirigami.MessageType.Positive
-                    : Kirigami.MessageType.Warning
-            text: kcm.status
-        }
+    // Colore di accento coerente col tema Plasma corrente.
+    property color accentColor: Kirigami.Theme.accentColor !== undefined
+        ? Kirigami.Theme.accentColor : "#3790ff"
+    property color textColor: Kirigami.Theme.textColor !== undefined
+        ? Kirigami.Theme.textColor : "#e0e0e0"
+    property color negativeColor: Kirigami.Theme.negativeTextColor !== undefined
+        ? Kirigami.Theme.negativeTextColor : "#c00000"
 
-        // Warning about passwordless confirmation security.
-        Kirigami.InlineMessage {
-            Layout.fillWidth: true
-            type: Kirigami.MessageType.Warning
-            text: qsTr("La conferma senza password non protegge da programmi eseguiti con il tuo utente.")
-        }
+    Kirigami.ScrollablePage {
+        id: page
+        width: parent.width
 
-        // Separatore prima delle sezioni.
         Kirigami.FormLayout {
             Layout.fillWidth: true
 
             // ------------------------------------------------------------------
-            // General section
+            // Status banner.
+            // ------------------------------------------------------------------
+            Kirigami.InlineMessage {
+                Layout.fillWidth: true
+                visible: kcm.status.length > 0
+                type: kcm.status.toLowerCase().indexOf("errore") !== -1
+                    ? Kirigami.MessageType.Error
+                    : kcm.status.toLowerCase().indexOf("salvate") !== -1
+                        ? Kirigami.MessageType.Positive
+                        : Kirigami.MessageType.Warning
+                text: kcm.status
+            }
+
+            // Avviso di sicurezza: conferma senza password.
+            Kirigami.InlineMessage {
+                Layout.fillWidth: true
+                type: Kirigami.MessageType.Warning
+                text: qsTr("La conferma senza password non protegge da programmi eseguiti con il tuo utente.")
+            }
+
+            // ------------------------------------------------------------------
+            // Anteprima live della finestra di autorizzazione.
+            // ------------------------------------------------------------------
+            Kirigami.Heading {
+                text: qsTr("Anteprima della finestra di conferma")
+                Layout.fillWidth: true
+            }
+
+            Kirigami.AbstractCard {
+                Layout.fillWidth: true
+                contentItem: ColumnLayout {
+                    spacing: 0
+                    Layout.alignment: Qt.AlignHCenter
+
+                    // Anteprima del backdrop oscurante.
+                    Rectangle {
+                        width: page.width - Kirigami.Units.gridUnit * 4
+                        height: Kirigami.Units.gridUnit * 18
+                        color: Qt.rgba(0, 0, 0, previewBackdrop * 0.6)
+                        opacity: previewEnabled ? 1 : 0.35
+                        border.color: Qt.rgba(0, 0, 0, 0.15)
+                        border.width: 1
+
+                        ColumnLayout {
+                            anchors.centerIn: parent
+                            spacing: Kirigami.Units.smallSpacing
+
+                            Kirigami.Icon {
+                                source: "dialog-password"
+                                Layout.preferredWidth: Kirigami.Units.iconSizes.large
+                                Layout.preferredHeight: Kirigami.Units.iconSizes.large
+                                color: previewEnabled ? accentColor : "#888888"
+                                Layout.alignment: Qt.AlignHCenter
+                            }
+
+                            Controls.Label {
+                                text: previewEnabled
+                                    ? qsTr("Sentinel richiede la tua conferma")
+                                    : qsTr("Sentinel è disattivato")
+                                font.pixelSize: Kirigami.Theme.fontSizes.large
+                                font.weight: Font.DemiBold
+                                color: previewEnabled ? textColor : "#888888"
+                                horizontalAlignment: Text.AlignHCenter
+                                wrapMode: Text.WordWrap
+                                Layout.alignment: Qt.AlignHCenter
+                            }
+
+                            Controls.Label {
+                                text: qsTr("L'applicazione sta richiedendo privilegi elevati.")
+                                font.pixelSize: Kirigami.Theme.fontSizes.medium
+                                color: previewEnabled ? "#cccccc" : "#aaaaaa"
+                                opacity: previewEnabled ? 1 : 0.5
+                                horizontalAlignment: Text.AlignHCenter
+                                wrapMode: Text.WordWrap
+                                Layout.alignment: Qt.AlignHCenter
+                            }
+
+                            RowLayout {
+                                Layout.alignment: Qt.AlignHCenter
+                                spacing: Kirigami.Units.smallSpacing
+
+                                Controls.Button {
+                                    text: qsTr("Consenti")
+                                    enabled: previewEnabled
+                                    highlighted: true
+                                    onClicked: {}
+                                }
+                                Controls.Button {
+                                    text: qsTr("Nega")
+                                    enabled: previewEnabled
+                                    onClicked: {}
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ------------------------------------------------------------------
+            // Generale.
             // ------------------------------------------------------------------
             Kirigami.Heading {
                 text: qsTr("Generale")
@@ -48,7 +145,10 @@ KCM.SimpleKCM {
                 Kirigami.FormData.label: qsTr("Abilitato")
                 text: qsTr("Attiva la conferma grafica per le richieste di privilegi.")
                 checked: kcm.values.enabled ?? true
-                onToggled: kcm.setValue("enabled", checked)
+                onToggled: {
+                    kcm.setValue("enabled", checked)
+                    previewEnabled = checked
+                }
                 enabled: !kcm.busy
             }
 
@@ -61,7 +161,7 @@ KCM.SimpleKCM {
             }
 
             Controls.SpinBox {
-                Kirigami.FormData.label: qsTr("Attesa minima prima di poter confermare (millisecondi):")
+                Kirigami.FormData.label: qsTr("Attesa minima prima di poter confermare (ms):")
                 from: 0; to: 5000; stepSize: 100
                 value: kcm.values.min_display_time_ms ?? 500
                 onValueModified: kcm.setValue("min_display_time_ms", value)
@@ -71,11 +171,11 @@ KCM.SimpleKCM {
             Controls.CheckBox {
                 Kirigami.FormData.label: qsTr("Ricorda le scelte")
                 text: qsTr("Offri di ricordare la scelta per saltare richieste successive entro la finestra temporale.")
-                checked: kcm.values.remember_seconds ?? 0 > 0
+                checked: kcm.values.remember_enabled ?? false
                 onToggled: kcm.setValue("remember_enabled", checked)
                 enabled: !kcm.busy
                 Controls.ToolTip.visible: hovered
-                Controls.ToolTip.text: qsTr("Quando attivato, la finestra mostra una casella di spunta per ricordare la decisione.")
+                Controls.ToolTip.text: qsTr("Quando attivato, la finestra mostra una casella per ricordare la decisione.")
             }
 
             Controls.SpinBox {
@@ -83,14 +183,32 @@ KCM.SimpleKCM {
                 from: 0; to: 900; stepSize: 30
                 value: kcm.values.remember_seconds ?? 0
                 onValueModified: kcm.setValue("remember_seconds", value)
-                enabled: !kcm.busy && (kcm.values.remember_enabled ?? (kcm.values.remember_seconds ?? 0 > 0))
+                enabled: !kcm.busy && (kcm.values.remember_enabled ?? false)
             }
 
             // ------------------------------------------------------------------
-            // Appearance section
+            // Aspetto.
             // ------------------------------------------------------------------
             Kirigami.Heading {
                 text: qsTr("Aspetto")
+                Layout.fillWidth: true
+            }
+
+            Controls.ComboBox {
+                Kirigami.FormData.label: qsTr("Tema della finestra")
+                model: [
+                    { text: qsTr("Sistema"), value: "system" },
+                    { text: qsTr("Chiaro"), value: "light" },
+                    { text: qsTr("Scuro"), value: "dark" }
+                ]
+                currentIndex: previewTheme === "system" ? 0
+                             : previewTheme === "light" ? 1 : 2
+                onCurrentIndexChanged: {
+                    const theme = model[currentIndex].value
+                    kcm.setValue("theme", theme)
+                    previewTheme = theme
+                }
+                enabled: !kcm.busy
                 Layout.fillWidth: true
             }
 
@@ -98,7 +216,10 @@ KCM.SimpleKCM {
                 Kirigami.FormData.label: qsTr("Larghezza finestra (unità KDE):")
                 from: 18; to: 60
                 value: kcm.values.dialog_width ?? 26
-                onValueModified: kcm.setValue("dialog_width", value)
+                onValueModified: {
+                    kcm.setValue("dialog_width", value)
+                    previewDialogWidth = value
+                }
                 enabled: !kcm.busy
             }
 
@@ -106,7 +227,10 @@ KCM.SimpleKCM {
                 Kirigami.FormData.label: qsTr("Oscuramento sfondo (%):")
                 from: 0; to: 90; stepSize: 5
                 value: kcm.values.backdrop_opacity ?? 55
-                onValueModified: kcm.setValue("backdrop_opacity", value)
+                onValueModified: {
+                    kcm.setValue("backdrop_opacity", value)
+                    previewBackdrop = value / 100.0
+                }
                 enabled: !kcm.busy
             }
 
@@ -114,7 +238,10 @@ KCM.SimpleKCM {
                 Kirigami.FormData.label: qsTr("Pulsanti")
                 text: qsTr("Posizione casuale (contro il clic automatico).")
                 checked: kcm.values.randomize ?? true
-                onToggled: kcm.setValue("randomize", checked)
+                onToggled: {
+                    kcm.setValue("randomize", checked)
+                    previewRandomize = checked
+                }
                 enabled: !kcm.busy
             }
 
@@ -122,7 +249,10 @@ KCM.SimpleKCM {
                 Kirigami.FormData.label: qsTr("Barra di avanzamento")
                 text: qsTr("Mostra la barra di avanzamento e il conto alla rovescia.")
                 checked: kcm.values.show_progress ?? true
-                onToggled: kcm.setValue("show_progress", checked)
+                onToggled: {
+                    kcm.setValue("show_progress", checked)
+                    previewShowProgress = checked
+                }
                 enabled: !kcm.busy
             }
 
@@ -130,12 +260,15 @@ KCM.SimpleKCM {
                 Kirigami.FormData.label: qsTr("Dettagli processo")
                 text: qsTr("Espandi automaticamente le informazioni sul programma richiedente.")
                 checked: kcm.values.details_expanded ?? false
-                onToggled: kcm.setValue("details_expanded", checked)
+                onToggled: {
+                    kcm.setValue("details_expanded", checked)
+                    previewDetails = checked
+                }
                 enabled: !kcm.busy
             }
 
             // ------------------------------------------------------------------
-            // Text customization section
+            // Testi della finestra.
             // ------------------------------------------------------------------
             Kirigami.Heading {
                 text: qsTr("Testi della finestra")
@@ -181,7 +314,7 @@ KCM.SimpleKCM {
             }
 
             // ------------------------------------------------------------------
-            // Notifications section
+            // Notifiche.
             // ------------------------------------------------------------------
             Kirigami.Heading {
                 text: qsTr("Notifiche")
@@ -205,7 +338,7 @@ KCM.SimpleKCM {
             }
 
             // ------------------------------------------------------------------
-            // Sound section
+            // Suono.
             // ------------------------------------------------------------------
             Kirigami.Heading {
                 text: qsTr("Suono")
@@ -222,7 +355,7 @@ KCM.SimpleKCM {
                 enabled: !kcm.busy
             }
 
-            // Footer actions.
+            // Azioni in fondo.
             RowLayout {
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignRight

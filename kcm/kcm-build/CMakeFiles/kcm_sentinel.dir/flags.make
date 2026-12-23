@@ -6,5 +6,5 @@ CXX_DEFINES = -DKCOREADDONS_LIB -DKPLUGINFACTORY_PLUGIN_CLASS_INTERNAL_NAME=kcm_
 
 CXX_INCLUDES = -I/home/tom/sentinel-kde-debian/kcm/kcm-build -I/home/tom/sentinel-kde-debian/kcm -I/home/tom/sentinel-kde-debian/kcm/kcm-build/kcm_sentinel_autogen/include -isystem /usr/include/x86_64-linux-gnu/qt6/QtQuick -isystem /usr/include/x86_64-linux-gnu/qt6 -isystem /usr/include/x86_64-linux-gnu/qt6/QtCore -isystem /usr/lib/x86_64-linux-gnu/qt6/mkspecs/linux-g++ -isystem /usr/include/x86_64-linux-gnu/qt6/QtGui -isystem /usr/include/x86_64-linux-gnu/qt6/QtQml -isystem /usr/include/x86_64-linux-gnu/qt6/QtQmlIntegration -isystem /usr/include/x86_64-linux-gnu/qt6/QtNetwork -isystem /usr/include/x86_64-linux-gnu/qt6/QtQmlMeta -isystem /usr/include/x86_64-linux-gnu/qt6/QtQmlModels -isystem /usr/include/x86_64-linux-gnu/qt6/QtQmlWorkerScript -isystem /usr/include/x86_64-linux-gnu/qt6/QtOpenGL -isystem /usr/include/KF6/KCoreAddons -isystem /usr/include/KF6/KCMUtilsQuick -isystem /usr/include/KF6/KConfig -isystem /usr/include/KF6/KConfigCore -isystem /usr/include/KF6/KCMUtilsCore -isystem /usr/include/KF6/KCMUtils
 
-CXX_FLAGS = -O3 -DNDEBUG -std=gnu++20 -fPIC
+CXX_FLAGS = -std=gnu++20 -fPIC
 

@@ -1,136 +1,115 @@
-# Sentinel
+# Sentinel — UAC-style privilege confirmation for KDE Plasma on Debian
 
-[![CI](https://github.com/atayoez/sentinel/actions/workflows/ci.yml/badge.svg)](https://github.com/atayoez/sentinel/actions/workflows/ci.yml)
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/atayoez/sentinel/badge)](https://scorecard.dev/viewer/?uri=github.com/atayoez/sentinel)
-[![REUSE compliant](https://api.reuse.software/badge/github.com/atayoez/sentinel)](https://api.reuse.software/info/github.com/atayoez/sentinel)
-[![Latest release](https://img.shields.io/github/v/release/atayoez/sentinel?include_prereleases&sort=semver)](https://github.com/atayoez/sentinel/releases/latest)
+[![CI](https://github.com/tmassarelli87-hash/sentinel-kde-debian/actions/workflows/ci.yml/badge.svg)](https://github.com/tmassarelli87-hash/sentinel-kde-debian/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/tmassarelli87-hash/sentinel-kde-debian?include_prereleases&sort=semver)](https://github.com/tmassarelli87-hash/sentinel-kde-debian/releases/latest)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 [![MSRV: 1.85](https://img.shields.io/badge/MSRV-1.85-blue.svg)](rust-toolchain.toml)
 
-A Windows UAC-style confirmation dialog for Linux privilege escalation.
-A shared PAM + polkit-agent backend with a native KDE Plasma (Kirigami)
-desktop frontend. Wayland-only, `sudo-rs` friendly.
+> **Sentinel** è una finestra di conferma in stile Windows UAC per l'elevazione dei privilegi su **Debian 13 + Plasma 6 (Wayland)**. Intercetta le richieste di privilegi (polkit/pkexec) e mostra una finestra grafica con "Consenti / Nega" invece di chiedere la password nel terminale.
 
-> [!CAUTION]
-> Sentinel sits in the **PAM authentication path**. A misconfiguration
-> can lock you out of `sudo`, polkit, or login. Read the
-> [Troubleshooting](https://atayoez.github.io/sentinel/troubleshooting.html)
-> page **before** you install. Open a second root shell during the
-> first install (`pkexec bash`) and keep it open until you've verified
-> `sudo` still works.
->
-> **Provided as-is, without warranty of any kind.** The author takes
-> no responsibility for damaged systems, lost work, or any other
-> consequence of running this software. See [LICENSE](LICENSE) (GPL-3.0
-> sections 15 and 16). Use on production systems at your own risk.
+Sentinel si inserisce nel percorso di autenticazione PAM e polkit: quando un'azione richiede privilegi elevati, appare una schermata di autorizzazione a tutto schermo (backdrop oscurante, focus esclusivo) dove puoi approvare o rifiutare. Nessuna password digitata a tastiera per le azioni GUI — solo un clic consapevole.
 
-## Documentation
+---
 
-Full docs live at **<https://atayoez.github.io/sentinel/>** (built
-from `docs/` via mdBook, deployed by `.github/workflows/docs.yml`):
+## 🎯 Cosa fa Sentinel
 
-- [Installation](https://atayoez.github.io/sentinel/installation.html) — AUR, NixOS, generic tarball, source
-- [Configuration](https://atayoez.github.io/sentinel/configuration.html) — `/etc/security/sentinel.conf` reference
-- [PAM wiring](https://atayoez.github.io/sentinel/pam-wiring.html) — `sudo`, `polkit`, `su`
-- [Building from source](https://atayoez.github.io/sentinel/building-from-source.html)
-- [Architecture](https://atayoez.github.io/sentinel/architecture.html) — design and security model
-- [Troubleshooting](https://atayoez.github.io/sentinel/troubleshooting.html) — recovery, common failures, debug logging
-- [Contributing](https://atayoez.github.io/sentinel/contributing.html)
-- [Security policy](https://atayoez.github.io/sentinel/security.html)
+| Scenario | Senza Sentinel | Con Sentinel |
+|----------|---------------|--------------|
+| `pkexec` / azione polkit | Password nel terminale | Finestra grafica "Consenti / Nega" |
+| `sudo` / `su` nel terminale | Password (classico) | Password (classico — Sentinel non tocca il terminale) |
+| Login / sddm | Password | Password (non coperto) |
 
-## Quick install
+**Punto chiave:** Sentinel intercetta solo la via **polkit** (e opzionalmente sudo se lo scegli tu). Il terminale mantiene il suo comportamento classico: `sudo apt update` chiede la password come sempre, non appare mai Sentinel lì.
 
-Sentinel installs one backend (PAM module + polkit agent) plus the KDE
-Plasma confirmation dialog.
+---
+
+## 📦 Installazione
+
+Sentinel si installa tramite lo script `install.sh` nella cartella `packaging-kde/`. Lo script è **transazionale**: ogni modifica viene registrata e, in caso di errore, esegue automaticamente il rollback allo stato precedente.
+
+### Prerequisiti (Debian 13)
+
+Prima di compilare, installa le dipendenze di compilazione per Qt6 e KDE Frameworks 6:
 
 ```bash
-# Arch Linux (AUR)
-yay -S sentinel-kde        # KDE Plasma (Kirigami dialog)
+sudo apt update
+sudo apt install -y \
+    build-essential cargo rustc \
+    cmake extra-cmake-modules \
+    libqt6core6 libqt6qml6 libqt6quick6 \
+    qtbase6-dev qtdeclarative6-dev \
+    libkf6coreaddons-dev libkf6kcmutils-dev \
+    libkf6kirigami2-dev qt6-qmake \
+    python3-tomlkit libpam0g-dev \
+    libpolkit-agent-1-dev libpolkit-gobject-1-dev \
+    dbus dbus-x11
+```
 
-# NixOS — flake at the repo root
-nix run github:atayoez/sentinel -- --timeout 10 --randomize
+Nota: `python3-tomlkit` è obbligatorio — senza di esso `sentinel-config` (il backend di configurazione usato dal KCM) non parte.
 
-# From source
-git clone https://github.com/atayoez/sentinel
-cd sentinel
+### Installazione da sorgente
+
+```bash
+# 1. Clona il repository
+git clone https://github.com/tmassarelli87-hash/sentinel-kde-debian.git
+cd sentinel-kde-debian
+
+# 2. Installa le dipendenze di sistema (vedi sopra)
+
+# 3. Avvia l'installazione come root (pkexec consiglia l'elevazione via polkit)
 pkexec ./packaging-kde/install.sh
+
+# 4. Al termine, esci e rientra nella sessione Plasma
+#    (o riavvia) perché l'agente polkit di Sentinel si attivi.
 ```
 
-See [Installation](https://atayoez.github.io/sentinel/installation.html)
-for full instructions, including the prebuilt binary tarball and
-per-distro details. The prebuilt bundle is published per release as
-`sentinel-kde-<ver>-<arch>-linux.tar.gz`.
+L'installer compila il backend Rust (`cargo build --release`), compila il modulo KCM (cmake), installa file, wiring PAM, regole polkit e il modulo in **Impostazioni di sistema → Sicurezza e privacy → Sentinel**.
 
-> **Why `pkexec` for the source install?** The installer needs root
-> to write to `/etc/pam.d/`, `/etc/security/`, `/usr/lib/security/`,
-> and `/etc/systemd/system/`. `pkexec` routes that elevation through
-> polkit (which Sentinel itself can be wired into post-install),
-> matches the security model of distros that have phased out `sudo`
-> in favour of polkit-mediated elevation, and keeps a clean audit
-> trail. `sudo` works too if you prefer.
+### Disinstallazione
 
-## What it does
-
-When something requests privilege escalation (`sudo`, `pkexec`, …) and
-the PAM stack hits `pam_sentinel.so`, the polkit agent spawns the
-frontend helper, `sentinel-helper-kde`. The helper paints a
-`zwlr-layer-shell-v1` overlay surface —
-full-screen translucent backdrop, exclusive keyboard focus, dialog card
-centered — and waits for **Allow**, **Deny**, or a configurable timeout
-(auto-deny). Allow → PAM passes auth without a password. Deny / timeout
-/ no Wayland display → PAM continues to the next module (typically
-`pam_unix`, the password prompt).
-
-The approval is conveyed from the user's agent to `pam_sentinel.so`
-(running as root inside `polkit-agent-helper-1`) over the **system
-D-Bus** (`org.sentinel.Agent` → `TakeApproval`). D-Bus is used rather
-than a unix socket because it rides existing SELinux/AppArmor
-permissions (`policykit_t` may `dbus send_msg` but not write an
-arbitrary socket), so the bypass works under SELinux out of the box.
-
-## Compatibility
-
-## Project layout
-
-```
-.
-├── Cargo.toml                  # workspace root (backend + KDE frontend)
-├── crates/
-│   ├── sentinel-shared/        # shared schema, parser, /proc + logind readers, log_kv
-│   ├── pam-sentinel/           # cdylib → /usr/lib/security/pam_sentinel.so
-│   ├── sentinel-polkit-agent/  # bin    → /usr/lib/sentinel-polkit-agent (D-Bus bypass)
-│   └── sentinel-helper-kde/    # KDE Plasma / Kirigami (cxx-qt) frontend → /usr/lib/sentinel-helper-kde
-├── config/                     # /etc/security/sentinel.conf, /etc/pam.d/{polkit-1,sudo}
-├── packaging/                  # backend packaging: systemd, xdg-autostart, dbus, man, hyprland, FLATPAK rationale
-├── packaging-kde/              # KDE installer (install.sh/uninstall.sh: transactional, auto-rollback), PKGBUILD, packaging
-├── nix/module.nix              # NixOS module
-├── flake.nix
-├── scripts/pam_authtest.rs     # PAM probe used by the install test harness
-├── scripts/release-local.sh    # local release matrix: bundle tarball, .pkg.tar.zst, .deb, .rpm per arch
-└── .github/workflows/
-    └── ci.yml                  # fmt + clippy + test + build on PRs
+```bash
+pkexec ./packaging-kde/disinstalla.sh
 ```
 
-The backend (`pam-sentinel`, `sentinel-shared`, `sentinel-polkit-agent`)
-plus the KDE frontend (`sentinel-helper-kde`) are all in the workspace's
-`default-members`, so a bare `cargo build` compiles everything
-including the Qt/Kirigami dialog. Build a single crate explicitly with
-`cargo build -p <crate>`.
+Ripristina tutti i file originali (backup `.pre-sentinel.bak`) e rimuove il modulo PAM.
 
-## Alert design (customizing the confirmation dialog)
+---
 
-Sentinel's confirmation alert is themeable through `/etc/security/sentinel.conf`
-(`[appearance]`). These keys let you match the dialog to your desktop:
+## 🖥️ Dove si trovano le impostazioni
 
-| Key | Values | Default | Effect |
-|-----|--------|---------|--------|
-| `theme` | `"system"`, `"light"`, `"dark"` | `"system"` | `"system"` follows Plasma's current theme; `"light"` / `"dark"` force light or dark colors regardless of the desktop theme. |
-| `dialog_width` | 18–60 (grid units) | `26` | Width of the dialog card. |
-| `backdrop_opacity` | 0–90 (percent) | `55` | Dim opacity of the full-screen backdrop behind the card. |
-| `show_progress` | `true`/`false` | `true` | Show the auto-deny progress bar + countdown. |
-| `details_expanded` | `true`/`false` | `false` | Start with the process details section expanded. |
+Dopo l'installazione, le impostazioni di Sentinel non compaiono come applicazione autonoma nel menu K, bensì all'interno di **Impostazioni di sistema**:
 
-Example — force a dark-themed, narrower alert:
+1. Apri **Impostazioni di sistema** (`systemsettings`).
+2. Vai in **Sicurezza e privacy**.
+3. Cerca la voce **Sentinel** (icona di sicurezza).
+
+Da qui puoi configurare:
+* **Abilitato** — attiva/disattiva la conferma grafica.
+* **Tema della finestra** — Sistema / Chiaro / Scuro.
+* **Larghezza finestra**, **oscuramento sfondo**, **pulsanti in posizione casuale**, **barra di avanzamento**, **dettagli processo**.
+* **Testi della finestra** (titolo, messaggio, testo secondario con placeholder `%u`, `%s`, `%p`).
+* **Notifiche** su rifiuto e scadenza.
+* **Suono** di avviso.
+* **Ricorda le scelte** e finestra di ricordo.
+
+Nella parte alta della schermata vedi un'**anteprima live** della finestra di autorizzazione: cambia tema, larghezza e oscuramento e vedi subito come apparirà il dialog quando compare davvero.
+
+---
+
+## 🎨 Design dell'alert (personalizzazione)
+
+L'aspetto della finestra di conferma si controlla da `/etc/security/sentinel.conf` nella sezione `[appearance]`, oppure comodamente dal KCM:
+
+| Chiave | Valori | Default | Effetto |
+|--------|--------|---------|---------|
+| `theme` | `system`, `light`, `dark` | `system` | Colori della finestra: segue il tema Plasma o li forza chiari/scuri. |
+| `dialog_width` | 18–60 (grid unit) | `26` | Larghezza della card di conferma. |
+| `backdrop_opacity` | 0–90 (%) | `55` | Oscuramento dello sfondo dietro la finestra. |
+| `show_progress` | `true`/`false` | `true` | Barra di avanzamento + conto alla rovescia. |
+| `details_expanded` | `true`/`false` | `false` | Dettagli del processo già espansi. |
+| `title`, `message`, `secondary` | testo libero | vedi config | Testi mostrati nella finestra. |
+
+Esempio `[appearance]`:
 
 ```toml
 [appearance]
@@ -138,58 +117,78 @@ theme = "dark"
 dialog_width = 22
 backdrop_opacity = 70
 show_progress = true
-details_expanded = false
+title = "Autorizzazione richiesta"
+message = 'L\'applicazione "%p" richiede privilegi elevati.'
 ```
 
-Colors for text, accent, and the destructive Deny button resolve from the
-selected theme: under `system` they track Plasma's Kirigami theme; under
-`light`/`dark` fixed values are used so the alert stays legible even if the
-desktop theme changes. The dialog text itself (`title`, `message`,
-`secondary`) is rendered verbatim as you write it in the config.
+---
 
-## Compatibility
+## 📦 Pacchetto `.deb` e release
 
-The dialog renders as a `zwlr-layer-shell-v1` overlay on wlroots-style
-compositors, falling back to a normal `xdg-toplevel` window on Mutter.
+Le release di GitHub includono:
 
-| Compositor    | Status        | Notes |
-| ------------- | ------------- | ----- |
-| KWin/Wayland  | tested        | Plasma 6.x; `sentinel-helper-kde` registers ahead of polkit-kde |
-| Hyprland      | expected to work | sample animation/blur rules at `packaging/hyprland/sentinel.conf` |
-| Sway          | expected to work | reference wlroots compositor |
-| Niri          | expected to work | layer-shell overlay anchors fullscreen as on other wlroots-style compositors |
-| Wayfire       | expected to work | wlroots-based |
-| River         | expected to work | wlroots-based |
-| GNOME/Mutter  | auto-fallback | Mutter has no `zwlr-layer-shell-v1`. Helper detects via `XDG_CURRENT_DESKTOP` and falls back to `xdg-toplevel` (regular window) automatically; force with `--windowed`. |
-| Pantheon / Budgie / Unity | auto-fallback | Same as GNOME — Mutter-based. |
-| X11 only      | not supported | Wayland-only |
+* **Bundle tarball** precompilato: `sentinel-kde-<ver>-<arch>-linux.tar.gz`
+* **Pacchetto `.deb`** (Debian/Ubuntu): `sentinel-kde_<ver>_<arch>.deb`
 
-If you've used Sentinel on a compositor in the "expected to work"
-list and want it promoted to "tested", open a PR updating this
-table — bonus points for a screenshot.
+Scarica l'asset `.deb` dalla [pagina delle release](https://github.com/tmassarelli87-hash/sentinel-kde-debian/releases) e installalo con:
 
-## Project layout
-
-```
-.
-├── Cargo.toml                  # workspace root (backend + KDE frontend)
-├── crates/
-│   ├── sentinel-shared/        # shared schema, parser, /proc + logind readers, log_kv
-│   ├── pam-sentinel/           # cdylib → /usr/lib/security/pam_sentinel.so
-│   ├── sentinel-polkit-agent/  # bin    → /usr/lib/sentinel-polkit-agent (D-Bus bypass)
-│   └── sentinel-helper-kde/    # KDE Plasma / Kirigami (cxx-qt) frontend → /usr/lib/sentinel-helper-kde
-├── config/                     # /etc/security/sentinel.conf, /etc/pam.d/{polkit-1,sudo}
-├── packaging/                  # backend packaging: systemd, xdg-autostart, dbus, man, hyprland, FLATPAK rationale
-├── packaging-kde/              # KDE installer (install.sh/uninstall.sh: transactional, auto-rollback), PKGBUILD, packaging
-├── nix/module.nix              # NixOS module
-├── flake.nix
-├── scripts/pam_authtest.rs     # PAM probe used by the install test harness
-├── scripts/release-local.sh    # local release matrix: bundle tarball, .pkg.tar.zst, .deb, .rpm per arch
-└── .github/workflows/
-    └── ci.yml                  # fmt + clippy + test + build on PRs
+```bash
+sudo apt install ./sentinel-kde_<ver>_amd64.deb
 ```
 
-## License
+Per costruire il `.deb` localmente usa `packaging-kde/packaging/deb/` oppure lo script di release `scripts/release-local.sh`.
 
-**GPL-3.0-or-later.** See [LICENSE](LICENSE). GPL-3.0 sections 15 and
-16 disclaim all warranty and limit liability.
+---
+
+## ⚠️ Avvertenze di sicurezza
+
+Sentinel si inserisce nel **percorso PAM di autenticazione**. Una configurazione errata può bloccare l'accesso a `sudo`, polkit o il login.
+
+Prima di installare:
+
+1. Apri un **secondo terminale root** (`pkexec bash` o `sudo -i`) e tienilo aperto finché non hai verificato che `sudo` funzioni ancora.
+2. Testa con `pkexec true` dopo l'installazione: deve apparire la finestra grafica di Sentinel.
+3. Verifica che `sudo apt update` nel terminale continui a chiedere la password normalmente.
+
+Sentinel è fornito **così com'è**, senza garanzia di alcun tipo. Vedi [LICENSE](LICENSE) (GPL-3.0 sezioni 15 e 16).
+
+---
+
+## 🏗️ Architettura
+
+```
+pam_sentinel.so        → modulo PAM intercetta auth (polkit-1, opzionalmente sudo)
+sentinel-polkit-agent  → agente polkit D-Bus (org.sentinel.Agent)
+sentinel-helper-kde    → finestra grafica Kirigami/Qt6 (layer-shell overlay)
+sentinel-broker        → demone per la "finestra di ricordo" delle scelte
+sentinel-config        → backend Python TOML per leggere/scrivere la config
+kcm_sentinel           → modulo KCM per Impostazioni di sistema
+```
+
+Il flusso: azione polkit → `pam_sentinel.so` → polkit agent → `sentinel-helper-kde` mostra il dialog → utente clicca Consenti/Nega → risultato via D-Bus → PAM permette o nega.
+
+---
+
+## 🧪 Test
+
+Il progetto include test del workspace Rust. Per eseguirli:
+
+```bash
+cargo test --workspace
+```
+
+I test del dialog KDE richiedono una sessione Wayland attiva e vengono esclusi automaticamente in assenza di display.
+
+---
+
+## 🤝 Contribuire
+
+Le pull request sono benvenute. Per modifiche importanti, apri prima una issue per discutere l'approccio.
+
+Vedi [CONTRIBUTING.md](CONTRIBUTING.md) e il [CHANGELOG](CHANGELOG.md).
+
+---
+
+## 📄 Licenza
+
+**GPL-3.0-or-later.** Vedi [LICENSE](LICENSE).
