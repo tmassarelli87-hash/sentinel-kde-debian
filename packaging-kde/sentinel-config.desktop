@@ -1,0 +1,13 @@
+[Desktop Entry]
+Name=Sentinel Impostazioni
+Name[it]=Sentinel Impostazioni
+Comment=Configure Sentinel privilege confirmation dialog
+Comment[it]=Configura il dialogo di conferma privilegi di Sentinel
+Exec=pkexec env DISPLAY=$DISPLAY XAUTHORITY=$XAUTHORITY /usr/lib/sentinel-config
+Icon=preferences-system-security
+Terminal=false
+Type=Application
+Categories=Settings;KDE;X-KDE-settings-system;
+X-KDE-ParentApp=systemsettings
+Keywords=sentinel;polkit;pam;authentication;security;
+NoDisplay=false

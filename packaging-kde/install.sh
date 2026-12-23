@@ -43,6 +43,10 @@ error() { printf "${RED}error:${NC} %s\n" "$*" >&2; exit 1; }
 
 [[ $EUID -eq 0 ]] || error "Run as root (use pkexec or sudo)."
 
+# sentinel-config (Python KCM frontend) needs tomlkit to read/write the config.
+command -v python3 >/dev/null 2>&1 || error "python3 not found — sentinel-config won't run."
+python3 -c 'import tomlkit' 2>/dev/null || error "python3-tomlkit not installed — sentinel-config will fail. Install it: apt-get install python3-tomlkit"
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Run from the workspace root: cargo's target/ and the shared config/ live
 # there; KDE-specific packaging is under packaging-kde/ (= $SCRIPT_DIR).
@@ -75,7 +79,7 @@ INSTALL_OK=0
 
 # -------------- argv -------------------------------------------------------
 
-INSTALL_SUDO=1      # guard sudo / sudo -i / su by default; --no-sudo opts out
+INSTALL_SUDO=0      # guard sudo / sudo -i / su by default; --enable-sudo opts in
 FORCE_BUILD=0       # default: reuse target/release if present; --rebuild forces a build
 for arg in "$@"; do
     case "$arg" in
@@ -270,8 +274,12 @@ artifacts_present() {
        && -f target/release/sentinel-helper-kde \
        && -f target/release/sentinel-broker ]]
 }
-if [[ $FORCE_BUILD -eq 0 ]] && artifacts_present; then
-    step "Using existing target/release artifacts (pass --rebuild to force a build)."
+# KCM plugin artifacts (built via cmake).
+kcm_artifacts_present() {
+    [[ -f kcm/kcm-build/bin/plasma/kcms/systemsettings/kcm_sentinel.so ]]
+}
+if [[ $FORCE_BUILD -eq 0 ]] && artifacts_present && kcm_artifacts_present; then
+    step "Using existing target/release artifacts and KCM build (pass --rebuild to force a build)."
 else
     step "Building (cargo --release)${BUILD_USER:+ as $BUILD_USER}…"
     # cxx-qt-build 0.9 needs QMAKE pointed at the system qmake6 (it no longer
@@ -288,11 +296,21 @@ else
     else
         "${build_cmd[@]}"
     fi
+
+    step "Building KCM (cmake)…"
+    if [[ $FORCE_BUILD -eq 1 ]] || ! kcm_artifacts_present; then
+        rm -rf kcm/kcm-build
+        cmake -S kcm -B kcm/kcm-build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PREFIX"
+        cmake --build kcm/kcm-build -j$(nproc)
+    else
+        step "KCM artifacts already present, skipping cmake build."
+    fi
 fi
 
 for a in libpam_sentinel.so sentinel-polkit-agent sentinel-helper-kde sentinel-broker; do
     [[ -f "target/release/$a" ]] || error "Build artifact missing: target/release/$a"
 done
+[[ -f kcm/kcm-build/bin/plasma/kcms/systemsettings/kcm_sentinel.so ]] || error "KCM build artifact missing: kcm/kcm-build/bin/plasma/kcms/systemsettings/kcm_sentinel.so"
 
 # -------------- install ----------------------------------------------------
 
@@ -312,6 +330,25 @@ install_file 755 target/release/libpam_sentinel.so    "$PAM_MODULE_DIR/pam_senti
 verify_checksum target/release/libpam_sentinel.so    "$PAM_MODULE_DIR/pam_sentinel.so"
 
 install_file 644 config/sentinel.conf                 "$SYSCONFDIR/security/sentinel.conf"
+
+# Sentinel settings tool (Python KCM frontend). Installed as a standalone
+# program so it can be launched from the Plasma app menu (and from
+# systemsettings via the KCM plugin when that's built separately).
+install_file 755 kcm/sentinel-config "$PREFIX/$LIBEXECDIR/sentinel-config"
+
+# KCM plugin for System Settings (Security & Privacy section). Built via
+# cmake in the build step above. Install both the plugin .so and the desktop
+# entry that registers it under System Settings → Security & Privacy.
+KCM_PLUGIN_SRC="$(find kcm/kcm-build -name 'kcm_sentinel.so' -print -quit)"
+KCM_DESKTOP_SRC="$(find kcm/kcm-build -maxdepth 1 -name 'kcm_sentinel.desktop' -print -quit)"
+if [[ -n "$KCM_PLUGIN_SRC" && -n "$KCM_DESKTOP_SRC" ]]; then
+    # Qt plugin install dir (e.g. lib/x86_64-linux-gnu/qt6/plugins on Debian).
+    QT_PLUGIN_REL="$(qmake6 -query QT_INSTALL_PLUGINS 2>/dev/null | sed "s|^$PREFIX/||" || echo 'lib/qt6/plugins')"
+    install_file 755 "$KCM_PLUGIN_SRC"  "$PREFIX/$QT_PLUGIN_REL/plasma/kcms/systemsettings/kcm_sentinel.so"
+    install_file 644 "$KCM_DESKTOP_SRC" "$PREFIX/share/applications/kcm_sentinel.desktop"
+else
+    error "KCM build artifacts missing (run cmake build first)."
+fi
 
 # Wire pam_sentinel into polkit's PAM stack (this is what makes pkexec /
 # polkit prompts show the Sentinel dialog). Prepend-in-place onto the
@@ -440,6 +477,10 @@ verify "$SYSCONFDIR/security/sentinel.conf"            644 regular
 verify "$SYSCONFDIR/pam.d/polkit-1"                    644 regular
 grep -q 'pam_sentinel\.so' "$SYSCONFDIR/pam.d/polkit-1" \
     || error "polkit-1 wiring failed: pam_sentinel line is missing from $SYSCONFDIR/pam.d/polkit-1"
+KCM_PLUGIN_DST="$(qmake6 -query QT_INSTALL_PLUGINS 2>/dev/null)/plasma/kcms/systemsettings/kcm_sentinel.so"
+KCM_PLUGIN_DST="${KCM_PLUGIN_DST:-/usr/lib/qt6/plugins/plasma/kcms/systemsettings/kcm_sentinel.so}"
+verify "$KCM_PLUGIN_DST" 755 exe
+verify "$PREFIX/share/applications/kcm_sentinel.desktop" 644 regular
 verify "$PREFIX/lib/systemd/user/sentinel-polkit-agent.service" 644 regular
 verify "$PREFIX/share/dbus-1/system.d/org.sentinel.Agent.conf" 644 regular
 [[ -n "$BUILD_USER" ]] && verify "$SYSCONFDIR/polkit-1/rules.d/49-sentinel-admin.rules" 644 regular

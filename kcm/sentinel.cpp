@@ -87,7 +87,7 @@ private:
             emit busyChanged();
             process->deleteLater();
         });
-        const QString helper = QStringLiteral("/usr/lib/sentinel-kde/sentinel-config");
+        const QString helper = QStringLiteral("/usr/lib/sentinel-config");
         if (write) {
             process->start(QStringLiteral("/usr/bin/pkexec"), {helper, QStringLiteral("write")});
             process->write(QJsonDocument(QJsonObject::fromVariantMap(m_values)).toJson(QJsonDocument::Compact));

@@ -26,6 +26,8 @@ SCHEMA = {
     "sound_name": ("audio", "sound_name", "dialog-warning", str, 0, 80),
     "on_deny": ("notifications", "on_deny", False, bool, 0, 0),
     "on_timeout": ("notifications", "on_timeout", False, bool, 0, 0),
+    "enabled": ("general", "enabled", True, bool, 0, 0),
+    "remember_enabled": ("general", "remember_enabled", False, bool, 0, 0),
 }
 
 
