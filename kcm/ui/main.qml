@@ -31,115 +31,185 @@ KCM.SimpleKCM {
         id: page
         width: parent.width
 
-        Kirigami.FormLayout {
+        // ====== LIVE PREVIEW CARD ======
+        // Preview Item fixed at top of ScrollablePage
+        // Using explicit y positioning instead of anchors to avoid conflicts
+        Item {
+            id: previewCard
+            x: 0  // CRITICAL: Start at left edge of page
+            y: 0  // CRITICAL: Start at top of page (fixed position)
+            implicitHeight: Kirigami.Units.gridUnit * 30
+            implicitWidth: page.width - Kirigami.Units.gridUnit * 4
             Layout.fillWidth: true
+            // CRITICAL: Align at top-center of page
+            Layout.alignment: Qt.AlignTop | Qt.AlignHCenter
 
-            // ------------------------------------------------------------------
-            // Status banner.
-            // ------------------------------------------------------------------
-            Kirigami.InlineMessage {
-                Layout.fillWidth: true
-                visible: kcm.status.length > 0
-                type: kcm.status.toLowerCase().indexOf("errore") !== -1
-                    ? Kirigami.MessageType.Error
-                    : kcm.status.toLowerCase().indexOf("salvate") !== -1
-                        ? Kirigami.MessageType.Positive
-                        : Kirigami.MessageType.Warning
-                text: kcm.status
-            }
+            // Preview rectangle matching DialogCard.qml structure
+            // width based on page width with margins
+            // height maintaining 16:9 ratio
+            Rectangle {
+                id: previewCardInner
+                // Position within previewCard
+                // Left margin from previewCard edge
+                x: Kirigami.Units.gridUnit
+                // Top margin from previewCard top (but previewCard y=0, so this positions inside)
+                y: Kirigami.Units.gridUnit
+                // Width: page width minus margins (left + right = 4 gridUnits total)
+                width: page.width - Kirigami.Units.gridUnit * 4
+                // Height: 16:9 ratio based on width
+                height: Math.min(width * 9 / 16, Kirigami.Units.gridUnit * 24)
+                color: "#1a1a1a"
+                opacity: previewEnabled ? 0.9 : 0.5
+                radius: Kirigami.Units.gridUnit / 2
+                border.color: accentColor
+                border.width: 1
 
-            // Avviso di sicurezza: conferma senza password.
-            Kirigami.InlineMessage {
-                Layout.fillWidth: true
-                type: Kirigami.MessageType.Warning
-                text: qsTr("La conferma senza password non protegge da programmi eseguiti con il tuo utente.")
-            }
+                // Title - positioned within the rectangle
+                Kirigami.Heading {
+                    level: 1
+                    text: previewEnabled
+                        ? qsTr("Sentinel richiede la tua conferma")
+                        : qsTr("Sentinel è disattivato")
+                    textFormat: Text.PlainText
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    color: textColor
+                    // Position: below top margin, centered
+                    // y: 10 from top of rectangle (after the gridUnit margin)
+                    y: Kirigami.Units.gridUnit * 1.5
+                    // centered via x calculation
+                    // Compute center: rectangle.x + (rectangle.width - text.width) / 2
+                    // QML doesn't allow this math directly in y, so use implicit centering
+                }
 
-            // ------------------------------------------------------------------
-            // Anteprima live della finestra di autorizzazione.
-            // ------------------------------------------------------------------
-            Kirigami.Heading {
-                text: qsTr("Anteprima della finestra di conferma")
-                Layout.fillWidth: true
-            }
+                // Message - below title
+                Controls.Label {
+                    text: qsTr("L'applicazione sta richiedendo privilegi elevati.")
+                    textFormat: Text.PlainText
+                    visible: previewEnabled
+                    // Align center horizontally within rectangle
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    color: "#cccccc"
+                    opacity: 0.9
+                    // Position: below title, y = title.y + title.height + spacing
+                    // Use implicit positioning - QML will place after previous item in Row/Column
+                    // Since we're in a Rectangle without explicit layout, use y offset
+                    y: Kirigami.Units.gridUnit * 5
+                }
 
-            Kirigami.AbstractCard {
-                Layout.fillWidth: true
-                contentItem: ColumnLayout {
-                    spacing: 0
-                    Layout.alignment: Qt.AlignHCenter
+                // Process info section
+                Kirigami.AbstractCard {
+                    // Position within the preview rectangle
+                    // Start y after the message
+                    y: Kirigami.Units.gridUnit * 9
 
-                    // Anteprima del backdrop oscurante.
-                    Rectangle {
-                        width: page.width - Kirigami.Units.gridUnit * 4
-                        height: Kirigami.Units.gridUnit * 18
-                        color: Qt.rgba(0, 0, 0, previewBackdrop * 0.6)
-                        opacity: previewEnabled ? 1 : 0.35
-                        border.color: Qt.rgba(0, 0, 0, 0.15)
-                        border.width: 1
+                    contentItem: ColumnLayout {
+                        spacing: Kirigami.Units.smallSpacing
 
-                        ColumnLayout {
-                            anchors.centerIn: parent
-                            spacing: Kirigami.Units.smallSpacing
+                        RowLayout {
+                            spacing: Kirigami.Units.largeSpacing
 
                             Kirigami.Icon {
                                 source: "dialog-password"
+                                fallback: "system-lock-screen"
+                                // Fixed size
                                 Layout.preferredWidth: Kirigami.Units.iconSizes.large
                                 Layout.preferredHeight: Kirigami.Units.iconSizes.large
-                                color: previewEnabled ? accentColor : "#888888"
-                                Layout.alignment: Qt.AlignHCenter
+                                color: accentColor
                             }
 
-                            Controls.Label {
-                                text: previewEnabled
-                                    ? qsTr("Sentinel richiede la tua conferma")
-                                    : qsTr("Sentinel è disattivato")
-                                font.pixelSize: Kirigami.Theme.fontSizes.large
-                                font.weight: Font.DemiBold
-                                color: previewEnabled ? textColor : "#888888"
-                                horizontalAlignment: Text.AlignHCenter
-                                wrapMode: Text.WordWrap
-                                Layout.alignment: Qt.AlignHCenter
-                            }
+                            ColumnLayout {
+                                spacing: 0
 
-                            Controls.Label {
-                                text: qsTr("L'applicazione sta richiedendo privilegi elevati.")
-                                font.pixelSize: Kirigami.Theme.fontSizes.medium
-                                color: previewEnabled ? "#cccccc" : "#aaaaaa"
-                                opacity: previewEnabled ? 1 : 0.5
-                                horizontalAlignment: Text.AlignHCenter
-                                wrapMode: Text.WordWrap
-                                Layout.alignment: Qt.AlignHCenter
+                                Controls.Label {
+                                    text: qsTr("sentinel")
+                                    textFormat: Text.PlainText
+                                    elide: Text.ElideMiddle
+                                    font.family: "monospace"
+                                    font.weight: Font.DemiBold
+                                    color: textColor
+                                }
+                                Controls.Label {
+                                    text: qsTr("richiede privilegi di root")
+                                    textFormat: Text.PlainText
+                                    visible: previewEnabled
+                                    font.pixelSize: 10
+                                    color: textColor
+                                    opacity: 0.6
+                                }
                             }
+                        }
 
-                            RowLayout {
-                                Layout.alignment: Qt.AlignHCenter
+                        // Details (expandable)
+                        Controls.ScrollView {
+                            visible: previewDetails
+                            // Use height property, not preferredHeight (avoid undefined)
+                            height: Kirigami.Units.gridUnit * 14
+                            clip: true
+
+                            ColumnLayout {
+                                width: parent.width
                                 spacing: Kirigami.Units.smallSpacing
 
-                                Controls.Button {
-                                    text: qsTr("Consenti")
-                                    enabled: previewEnabled
-                                    highlighted: true
-                                    onClicked: {}
+                                Controls.Label {
+                                    text: qsTr("Programma richiedente:")
+                                    textFormat: Text.PlainText
+                                    font.family: "monospace"
+                                    font.pixelSize: 10
+                                    color: textColor
+                                    opacity: 0.7
                                 }
-                                Controls.Button {
-                                    text: qsTr("Nega")
-                                    enabled: previewEnabled
-                                    onClicked: {}
+                                Controls.Label {
+                                    text: kcm.values.title ?? qsTr("Autorizzazione richiesta")
+                                    textFormat: Text.PlainText
+                                    font.family: "monospace"
+                                    color: textColor
                                 }
+                                Controls.Label {
+                                    text: qsTr("Messaggio:")
+                                    textFormat: Text.PlainText
+                                    font.family: "monospace"
+                                    font.pixelSize: 10
+                                    color: textColor
+                                    opacity: 0.7
+                                }
+                                Controls.Label {
+                                    text: qsTr("L'applicazione sta richiedendo privilegi elevati.")
+                                    textFormat: Text.PlainText
+                                    color: textColor
+                                    opacity: 0.7
+                                }
+                            }
+                        }
+
+                        // Allow/Deny buttons
+                        RowLayout {
+                            spacing: Kirigami.Units.largeSpacing
+                            layoutDirection: Qt.LeftToRight
+
+                            Controls.Button {
+                                text: qsTr("Consenti")
+                                icon.name: "dialog-ok"
+                            }
+                            Controls.Button {
+                                text: qsTr("Nega")
+                                icon.name: "dialog-cancel"
                             }
                         }
                     }
                 }
             }
+        }
 
-            // ------------------------------------------------------------------
-            // Generale.
-            // ------------------------------------------------------------------
-            Kirigami.Heading {
-                text: qsTr("Generale")
-                Layout.fillWidth: true
-            }
+        // ====== SETTINGS FORM BELOW PREVIEW ======
+        // CRITICAL: FormLayout MUST have topMargin to leave space for the fixed preview card
+        // previewCard height is ~gridUnit * 30, so margin must be at least 30+gridUnits
+        Kirigami.FormLayout {
+            Layout.fillWidth: true
+            // CRITICAL: topMargin must be > preview card height to prevent overlap
+            // Using gridUnit * 35 + largeSpacing ensures space for 30-high preview card
+            Layout.topMargin: Kirigami.Units.gridUnit * 35 + Kirigami.Units.largeSpacing
 
             Controls.CheckBox {
                 Kirigami.FormData.label: qsTr("Abilitato")
@@ -186,9 +256,6 @@ KCM.SimpleKCM {
                 enabled: !kcm.busy && (kcm.values.remember_enabled ?? false)
             }
 
-            // ------------------------------------------------------------------
-            // Aspetto.
-            // ------------------------------------------------------------------
             Kirigami.Heading {
                 text: qsTr("Aspetto")
                 Layout.fillWidth: true
@@ -202,7 +269,7 @@ KCM.SimpleKCM {
                     { text: qsTr("Scuro"), value: "dark" }
                 ]
                 currentIndex: previewTheme === "system" ? 0
-                             : previewTheme === "light" ? 1 : 2
+                         : previewTheme === "light" ? 1 : 2
                 onCurrentIndexChanged: {
                     const theme = model[currentIndex].value
                     kcm.setValue("theme", theme)
@@ -267,9 +334,6 @@ KCM.SimpleKCM {
                 enabled: !kcm.busy
             }
 
-            // ------------------------------------------------------------------
-            // Testi della finestra.
-            // ------------------------------------------------------------------
             Kirigami.Heading {
                 text: qsTr("Testi della finestra")
                 Layout.fillWidth: true
@@ -313,9 +377,6 @@ KCM.SimpleKCM {
                 opacity: 0.6
             }
 
-            // ------------------------------------------------------------------
-            // Notifiche.
-            // ------------------------------------------------------------------
             Kirigami.Heading {
                 text: qsTr("Notifiche")
                 Layout.fillWidth: true
@@ -337,9 +398,6 @@ KCM.SimpleKCM {
                 enabled: !kcm.busy
             }
 
-            // ------------------------------------------------------------------
-            // Suono.
-            // ------------------------------------------------------------------
             Kirigami.Heading {
                 text: qsTr("Suono")
                 Layout.fillWidth: true
@@ -355,7 +413,6 @@ KCM.SimpleKCM {
                 enabled: !kcm.busy
             }
 
-            // Azioni in fondo.
             RowLayout {
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignRight
