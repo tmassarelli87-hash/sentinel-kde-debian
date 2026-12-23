@@ -40,6 +40,7 @@ pub mod qobject {
         #[qproperty(i32, dialog_width, cxx_name = "dialogWidth")]
         #[qproperty(f64, backdrop_opacity, cxx_name = "backdropOpacity")]
         #[qproperty(bool, show_progress, cxx_name = "showProgress")]
+        #[qproperty(QString, theme)]
         // Timing.
         #[qproperty(i32, timeout_secs, cxx_name = "timeoutSecs")]
         #[qproperty(i32, min_time_ms, cxx_name = "minTimeMs")]
@@ -84,7 +85,7 @@ pub mod qobject {
 
 use core::pin::Pin;
 use cxx_qt_lib::QString;
-use sentinel_shared::{Outcome, Verdict};
+use sentinel_shared::{Outcome, Theme, Verdict};
 
 /// QML `Timer` interval, milliseconds. Counting ticks (rather than
 /// reading a wall clock) keeps `tick` to plain property getters/setters.
@@ -109,6 +110,7 @@ pub struct DialogControllerRust {
     dialog_width: i32,
     backdrop_opacity: f64,
     show_progress: bool,
+    theme: QString,
     timeout_secs: i32,
     min_time_ms: i32,
     remaining_secs: i32,
@@ -185,6 +187,11 @@ impl Default for DialogControllerRust {
             dialog_width: appearance.dialog_width.clamp(18, 60) as i32,
             backdrop_opacity: f64::from(appearance.backdrop_opacity.min(90)) / 100.0,
             show_progress: appearance.show_progress,
+            theme: match appearance.theme {
+                Theme::Light => QString::from("light"),
+                Theme::Dark => QString::from("dark"),
+                Theme::System => QString::from("system"),
+            },
             timeout_secs,
             min_time_ms,
             remaining_secs: timeout_secs,

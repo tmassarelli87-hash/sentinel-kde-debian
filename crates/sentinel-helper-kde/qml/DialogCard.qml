@@ -20,9 +20,12 @@ import org.sentinel.kde 1.0
 Item {
     id: rootItem
 
-    // Destructive color captured from the default theme so the Deny button
-    // can apply it under `Theme.inherit: false` without a binding loop.
-    readonly property color destructiveColor: Kirigami.Theme.negativeTextColor
+    // Colori risolti in base al tema scelto. Quando `system` si usano i
+    // colori del tema Plasma corrente; altrimenti si forzano chiari o
+    // scuri per coerenza visiva indipendentemente dall'ambiente.
+    readonly property color textColor:     ctrl.theme === "light" ? "#1a1a1a" : ctrl.theme === "dark" ? "#e0e0e0" : Kirigami.Theme.textColor
+    readonly property color accentColor:   ctrl.theme === "light" ? "#0078d7" : ctrl.theme === "dark" ? "#3790ff" : Kirigami.Theme.accentColor
+    readonly property color destructiveColor: ctrl.theme === "light" ? "#c00000" : ctrl.theme === "dark" ? "#ff5555" : Kirigami.Theme.negativeTextColor
 
     DialogController {
         id: ctrl
@@ -66,7 +69,7 @@ Item {
                 source: "dialog-password"
                 Layout.preferredWidth: Kirigami.Units.iconSizes.large
                 Layout.preferredHeight: Kirigami.Units.iconSizes.large
-                color: Kirigami.Theme.accentColor
+                color: rootItem.accentColor
                 Layout.alignment: Qt.AlignHCenter
             }
 
@@ -86,7 +89,7 @@ Item {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
-                color: Kirigami.Theme.textColor
+                color: rootItem.textColor
                 opacity: 0.9
             }
 
@@ -108,7 +111,7 @@ Item {
                             fallback: "system-lock-screen"
                             Layout.preferredWidth: Kirigami.Units.iconSizes.large
                             Layout.preferredHeight: Kirigami.Units.iconSizes.large
-                            color: Kirigami.Theme.textColor
+                            color: rootItem.textColor
                         }
 
                         ColumnLayout {
@@ -122,7 +125,7 @@ Item {
                                 elide: Text.ElideMiddle
                                 font.family: "monospace"
                                 font.weight: Font.DemiBold
-                                color: Kirigami.Theme.textColor
+                                color: rootItem.textColor
                             }
                             QQC2.Label {
                                 text: ctrl.requestingUser.length > 0
@@ -131,7 +134,7 @@ Item {
                                 textFormat: Text.PlainText
                                 visible: ctrl.requestingUser.length > 0
                                 font.pixelSize: Kirigami.Units.smallFont.pixelSize
-                                color: Kirigami.Theme.textColor
+                                color: rootItem.textColor
                                 opacity: 0.6
                             }
                         }
@@ -193,6 +196,7 @@ Item {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
+                color: rootItem.textColor
                 opacity: 0.75
             }
 

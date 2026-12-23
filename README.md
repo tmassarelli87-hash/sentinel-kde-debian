@@ -90,6 +90,65 @@ arbitrary socket), so the bypass works under SELinux out of the box.
 
 ## Compatibility
 
+## Project layout
+
+```
+.
+├── Cargo.toml                  # workspace root (backend + KDE frontend)
+├── crates/
+│   ├── sentinel-shared/        # shared schema, parser, /proc + logind readers, log_kv
+│   ├── pam-sentinel/           # cdylib → /usr/lib/security/pam_sentinel.so
+│   ├── sentinel-polkit-agent/  # bin    → /usr/lib/sentinel-polkit-agent (D-Bus bypass)
+│   └── sentinel-helper-kde/    # KDE Plasma / Kirigami (cxx-qt) frontend → /usr/lib/sentinel-helper-kde
+├── config/                     # /etc/security/sentinel.conf, /etc/pam.d/{polkit-1,sudo}
+├── packaging/                  # backend packaging: systemd, xdg-autostart, dbus, man, hyprland, FLATPAK rationale
+├── packaging-kde/              # KDE installer (install.sh/uninstall.sh: transactional, auto-rollback), PKGBUILD, packaging
+├── nix/module.nix              # NixOS module
+├── flake.nix
+├── scripts/pam_authtest.rs     # PAM probe used by the install test harness
+├── scripts/release-local.sh    # local release matrix: bundle tarball, .pkg.tar.zst, .deb, .rpm per arch
+└── .github/workflows/
+    └── ci.yml                  # fmt + clippy + test + build on PRs
+```
+
+The backend (`pam-sentinel`, `sentinel-shared`, `sentinel-polkit-agent`)
+plus the KDE frontend (`sentinel-helper-kde`) are all in the workspace's
+`default-members`, so a bare `cargo build` compiles everything
+including the Qt/Kirigami dialog. Build a single crate explicitly with
+`cargo build -p <crate>`.
+
+## Alert design (customizing the confirmation dialog)
+
+Sentinel's confirmation alert is themeable through `/etc/security/sentinel.conf`
+(`[appearance]`). These keys let you match the dialog to your desktop:
+
+| Key | Values | Default | Effect |
+|-----|--------|---------|--------|
+| `theme` | `"system"`, `"light"`, `"dark"` | `"system"` | `"system"` follows Plasma's current theme; `"light"` / `"dark"` force light or dark colors regardless of the desktop theme. |
+| `dialog_width` | 18–60 (grid units) | `26` | Width of the dialog card. |
+| `backdrop_opacity` | 0–90 (percent) | `55` | Dim opacity of the full-screen backdrop behind the card. |
+| `show_progress` | `true`/`false` | `true` | Show the auto-deny progress bar + countdown. |
+| `details_expanded` | `true`/`false` | `false` | Start with the process details section expanded. |
+
+Example — force a dark-themed, narrower alert:
+
+```toml
+[appearance]
+theme = "dark"
+dialog_width = 22
+backdrop_opacity = 70
+show_progress = true
+details_expanded = false
+```
+
+Colors for text, accent, and the destructive Deny button resolve from the
+selected theme: under `system` they track Plasma's Kirigami theme; under
+`light`/`dark` fixed values are used so the alert stays legible even if the
+desktop theme changes. The dialog text itself (`title`, `message`,
+`secondary`) is rendered verbatim as you write it in the config.
+
+## Compatibility
+
 The dialog renders as a `zwlr-layer-shell-v1` overlay on wlroots-style
 compositors, falling back to a normal `xdg-toplevel` window on Mutter.
 
@@ -129,11 +188,6 @@ table — bonus points for a screenshot.
 └── .github/workflows/
     └── ci.yml                  # fmt + clippy + test + build on PRs
 ```
-
-The backend (`pam-sentinel`, `sentinel-shared`, `sentinel-polkit-agent`)
-is kept out of `default-members`'s GUI deps, so a bare `cargo build`
-compiles the pure-Rust auth path without pulling in Qt. Build the KDE
-helper explicitly with `cargo build -p sentinel-helper-kde`.
 
 ## License
 

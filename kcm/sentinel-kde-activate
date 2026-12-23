@@ -7,7 +7,7 @@ if sudo test -e /var/lib/sentinel/install.state; then
     echo "La conferma senza password non protegge dai programmi eseguiti dal tuo utente."
     read -r -p "Scrivi CONFERMO per continuare: " answer
     [[ $answer == CONFERMO ]] || { echo "Operazione annullata." >&2; exit 1; }
-    sudo /usr/lib/sentinel-kde/migrate
+    sudo ./packaging-kde/install.sh --no-sudo
 else
-    exec bash ./installa.sh
+    sudo ./packaging-kde/install.sh --no-sudo
 fi

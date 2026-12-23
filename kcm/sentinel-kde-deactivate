@@ -2,9 +2,12 @@
 set -euo pipefail
 [[ $EUID -ne 0 ]] || { echo "Avvia senza sudo dalla sessione KDE." >&2; exit 1; }
 state=/var/lib/sentinel/install.state
-uid=$(id -u)
 sudo test -f "$state" || { echo "Stato Sentinel mancante: ripristino automatico rifiutato." >&2; exit 1; }
-sudo grep -Fxq $'AGENTUNIT\tsentinel-polkit-agent.service\t'"$uid" "$state" || {
+uid=$(id -u)
+sudo awk -F'\t' -v uid="$uid" '
+    $1 == "AGENTUNIT" && $2 == "sentinel-polkit-agent.service" && $3 == uid { found=1; exit }
+    END { exit !found }
+' "$state" || {
     echo "La sessione non corrisponde all'utente dell'installazione Sentinel." >&2
     exit 1
 }

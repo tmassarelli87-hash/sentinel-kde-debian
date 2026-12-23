@@ -113,6 +113,11 @@ A request with no audit session is never remembered.
 | `title` | string | `"Authentication Required"` | Dialog title. No substitutions. |
 | `message` | string | `'The application "%p" is requesting elevated privileges.'` | Primary message. Tokens: see below. |
 | `secondary` | string | `""` | Optional hint line below the message. Empty by default — naming the buttons in the secondary text broke under `randomize_buttons` in 0.5.x. |
+| `dialog_width` | uint | `26` | Dialog width in Kirigami grid units, clamped to 18–60. |
+| `backdrop_opacity` | uint | `55` | Dim backdrop opacity as a whole-number percent (0–90). |
+| `theme` | enum | `"system"` | Visual theme of the confirmation alert: `"system"` follows the current Plasma theme, `"light"` forces light colors, `"dark"` forces dark colors — regardless of the desktop theme. |
+| `show_progress` | bool | `true` | Show the auto-deny progress bar + countdown. |
+| `details_expanded` | bool | `false` | Start with the process details section expanded. |
 
 ### `[audio]`
 
@@ -221,6 +226,11 @@ remember_seconds = 300        # GUI checkbox window (default); 0 = hide/off
 title = "Authentication Required"
 message = 'The application "%p" is requesting elevated privileges.'
 secondary = ""
+dialog_width = 26
+backdrop_opacity = 55
+theme = "system"        # "system" | "light" | "dark"
+show_progress = true
+details_expanded = false
 
 [audio]
 sound_name = "dialog-warning"

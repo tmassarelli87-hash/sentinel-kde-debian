@@ -112,20 +112,8 @@ read -r -p "Scrivi CONFERMO per installare: " answer
 [[ $answer == CONFERMO ]] || fail "Installazione annullata."
 
 sudo -v
-for path in /var/lib/sentinel/install.state /etc/security/sentinel.conf \
-    /etc/pam.d/polkit-1.pre-sentinel.bak /etc/polkit-1/rules.d/49-sentinel-admin.rules \
-    /usr/lib/sentinel-polkit-agent /usr/lib/sentinel-helper-kde /usr/lib/sentinel-broker \
-    "/usr/lib/$pam_triplet/security/pam_sentinel.so" \
-    /usr/lib/security/pam_sentinel.so /usr/lib64/security/pam_sentinel.so \
-    /lib/security/pam_sentinel.so /lib64/security/pam_sentinel.so \
-    /usr/lib/systemd/user/sentinel-polkit-agent.service \
-    /usr/share/dbus-1/system.d/org.sentinel.Agent.conf \
-    /etc/systemd/system/sentinel-broker.service; do
-    if sudo test -e "$path" || sudo test -L "$path"; then
-        fail "Installazione o file preesistente: $path. Non verrà sovrascritto."
-    fi
-done
-
+# packing-kde/install.sh gestisce già la reinstall idempotente tramite
+# revert_previous_install(): non bloccare qui se i file esistono.
 sudo ./packaging-kde/install.sh --no-sudo
 systemctl --user is-active --quiet sentinel-polkit-agent.service ||
     fail "Agente non attivo. Esegui ./disinstalla.sh per ripristinare."

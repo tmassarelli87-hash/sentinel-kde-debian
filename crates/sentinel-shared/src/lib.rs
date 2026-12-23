@@ -196,6 +196,18 @@ pub struct Document {
     pub notifications: Notifications,
 }
 
+/// Tema visivo dell'alert di conferma. `System` segue il tema Plasma
+/// dell'utente, `Light` e `Dark` forzano rispettivamente tema chiaro o
+/// scuro indipendentemente dall'ambiente desktop.
+#[derive(Debug, Clone, Copy, Default, Eq, PartialEq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Theme {
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
 /// Desktop-notification settings (`[notifications]`). The agent posts a
 /// notification on the polkit/GUI auth path; terminal `sudo`/`su`
 /// denials are already visible in the terminal, so they're not covered.
@@ -295,6 +307,8 @@ pub struct Appearance {
     pub dialog_width: u32,
     #[serde(default = "default_backdrop_opacity")]
     pub backdrop_opacity: u32,
+    #[serde(default)]
+    pub theme: Theme,
     #[serde(default = "default_true")]
     pub show_progress: bool,
     #[serde(default)]
@@ -342,6 +356,7 @@ impl Default for Appearance {
             secondary: default_secondary(),
             dialog_width: default_dialog_width(),
             backdrop_opacity: default_backdrop_opacity(),
+            theme: Theme::System,
             show_progress: true,
             details_expanded: false,
         }

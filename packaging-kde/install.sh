@@ -131,6 +131,15 @@ install_file() {
     install -Dm"$mode" -- "$src" "$dst"
 }
 
+# verify_checksum <src> <dst> — confronta sha256 del file sorgente con quello installato.
+verify_checksum() {
+    local src="$1" dst="$2"
+    local src_sum dst_sum
+    src_sum="$(sha256sum -- "$src" | awk '{print $1}')"
+    dst_sum="$(sha256sum -- "$dst" | awk '{print $1}')"
+    [[ "$src_sum" == "$dst_sum" ]] || error "Checksum mismatch for $dst: installato file corrotto o manomesso."
+}
+
 # Locate a service's base PAM stack. openSUSE ships the vendor files under
 # /usr/lib/pam.d and lets /etc/pam.d shadow them; other distros keep
 # everything in /etc/pam.d. We honor that precedence (/etc wins).
@@ -292,11 +301,15 @@ printf 'VERSION\t%s\t\n' "$(sed -n 's/^version *= *"\([^"]*\)".*/\1/p' Cargo.tom
 
 step "Installing system files…"
 install_file 755 target/release/sentinel-helper-kde   "$HELPER_PATH"
+verify_checksum target/release/sentinel-helper-kde   "$HELPER_PATH"
 install_file 755 target/release/sentinel-polkit-agent "$PREFIX/$LIBEXECDIR/sentinel-polkit-agent"
+verify_checksum target/release/sentinel-polkit-agent "$PREFIX/$LIBEXECDIR/sentinel-polkit-agent"
 install_file 755 target/release/sentinel-broker       "$PREFIX/$LIBEXECDIR/sentinel-broker"
+verify_checksum target/release/sentinel-broker       "$PREFIX/$LIBEXECDIR/sentinel-broker"
 # pam_sentinel.so needs 0755 — some polkit helper sandboxes (NoNewPrivileges)
 # make libpam refuse to dlopen .so files without the executable bit.
 install_file 755 target/release/libpam_sentinel.so    "$PAM_MODULE_DIR/pam_sentinel.so"
+verify_checksum target/release/libpam_sentinel.so    "$PAM_MODULE_DIR/pam_sentinel.so"
 
 install_file 644 config/sentinel.conf                 "$SYSCONFDIR/security/sentinel.conf"
 
