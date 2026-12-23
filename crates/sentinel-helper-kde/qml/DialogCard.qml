@@ -20,15 +20,36 @@ import org.sentinel.kde 1.0
 Item {
     id: rootItem
 
-    // Colori risolti in base al tema scelto. Quando `system` si usano i
-    // colori del tema Plasma corrente; altrimenti si forzano chiari o
-    // scuri per coerenza visiva indipendentemente dall'ambiente.
-    readonly property color textColor:     ctrl.theme === "light" ? "#1a1a1a" : ctrl.theme === "dark" ? "#e0e0e0" : Kirigami.Theme.textColor
-    readonly property color accentColor:   ctrl.theme === "light" ? "#0078d7" : ctrl.theme === "dark" ? "#3790ff" : Kirigami.Theme.accentColor
-    readonly property color destructiveColor: ctrl.theme === "light" ? "#c00000" : ctrl.theme === "dark" ? "#ff5555" : Kirigami.Theme.negativeTextColor
-
     DialogController {
         id: ctrl
+    }
+
+    // Colori risolti in base al tema scelto. Quando `system` si usano i
+    // colori del tema Plasma corrente; altrimenti si forzano chiari o
+    // scuri. Le proprietà sono `property` (non `readonly`) perché
+    // Component.onCompleted le inizializza dopo che Kirigami.Theme è
+    // caricato; altrimenti il primo eval restituirebbe undefined e
+    // QColor rifiuterebbe l'assegnamento.
+    property color textColor: "#e0e0e0"
+    property color accentColor: "#3790ff"
+    property color destructiveColor: "#c00000"
+
+    Component.onCompleted: {
+        if (ctrl.theme === "light") {
+            textColor = "#1a1a1a"
+            accentColor = "#0078d7"
+            destructiveColor = "#c00000"
+        } else if (ctrl.theme === "dark") {
+            textColor = "#e0e0e0"
+            accentColor = "#3790ff"
+            destructiveColor = "#ff5555"
+        } else {
+            // "system": segui il tema Plasma corrente. Usa valori
+            // hardcoded di fallback se il tema non è ancora pronto.
+            textColor = Kirigami.Theme.textColor !== undefined ? Kirigami.Theme.textColor : "#e0e0e0"
+            accentColor = Kirigami.Theme.accentColor !== undefined ? Kirigami.Theme.accentColor : "#3790ff"
+            destructiveColor = Kirigami.Theme.negativeTextColor !== undefined ? Kirigami.Theme.negativeTextColor : "#c00000"
+        }
     }
 
     // 100 ms clock. The min-time gate, countdown and auto-deny timeout all
@@ -133,7 +154,7 @@ Item {
                                     : ""
                                 textFormat: Text.PlainText
                                 visible: ctrl.requestingUser.length > 0
-                                font.pixelSize: Kirigami.Units.smallFont.pixelSize
+                                font.pixelSize: Kirigami.Theme.smallFont.pixelSize
                                 color: rootItem.textColor
                                 opacity: 0.6
                             }
@@ -215,8 +236,8 @@ Item {
                 }
                 QQC2.Label {
                     text: ctrl.translate("auto-deny-in").arg(ctrl.remainingSecs)
-                    font.pixelSize: Kirigami.Units.smallFont.pixelSize
-                    color: Kirigami.Theme.textColor
+                    font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                    color: rootItem.textColor
                     opacity: 0.7
                 }
             }
