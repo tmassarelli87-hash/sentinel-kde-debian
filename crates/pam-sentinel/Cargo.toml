@@ -20,6 +20,6 @@ log.workspace = true
 nix.workspace = true
 # Blocking system-bus client for the agent bypass handshake (pure Rust, no
 # libdbus build dep). Default features give the async-io backend + blocking API.
-zbus = "5"
+zbus = "6"
 
 [build-dependencies]
