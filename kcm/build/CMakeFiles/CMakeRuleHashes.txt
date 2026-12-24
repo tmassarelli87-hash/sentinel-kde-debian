@@ -1,0 +1,8 @@
+# Hashes of file build rules.
+628a1f1cf57f9eecfdc6dccd4d29263c CMakeFiles/fetch-translations
+9cbcbaffdc67d0e24e4b5a868d9a822b CMakeFiles/kcm_sentinel-kcm-desktop-gen
+6ce5b60ebdcc2bf2e73b51662eb643f5 CMakeFiles/kcm_sentinel_autogen
+3891d7b025100737591ed8ca69f2a85b CMakeFiles/uninstall
+9c61e5d7c9ab59a1cf0507c8bb96d42a kcm_sentinel_autogen/timestamp
+79e6e506cca97933cbaf3be4cd725d8f qrc_kcm_sentinel.cpp
+d631469a7fe48fc1ef02fe36bd5ea53e releaseme
