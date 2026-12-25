@@ -17,9 +17,10 @@ fi
 
 # --- Verifica ambiente di esecuzione ---
 [[ $EUID -ne 0 ]] || fail "Avvia lo script come utente grafico, senza sudo."
-[[ -t 0 ]] || fail "Esegui lo script da un terminale interattivo."
 
 if [[ -z "${SENTINEL_SKIP_ENV_CHECKS:-}" ]]; then
+    [[ -t 0 ]] || fail "Esegui lo script da un terminale interattivo."
+    [[ -t 0 ]] || fail "Esegui lo script da un terminale interattivo."
     case $(dpkg --print-architecture) in
         amd64) DEB_ARCH=amd64 ;;
         arm64) DEB_ARCH=arm64 ;;
@@ -83,8 +84,8 @@ ensure_apt_installed() {
     done
     if (( ${#missing[@]} > 0 )); then
         step "Installo dipendenze mancanti: ${missing[*]}"
-        sudo -A apt-get update -qq
-        sudo -A apt-get install -y --no-install-recommends "${missing[@]}"
+        sudo apt-get update -qq
+        sudo apt-get install -y --no-install-recommends "${missing[@]}"
     fi
 }
 
@@ -95,7 +96,7 @@ ensure_apt_installed \
     build-essential pkg-config libpam0g-dev \
     libxkbcommon-dev libwayland-dev libfontconfig1-dev libfreetype6-dev \
     mold git tar gzip curl ca-certificates cmake extra-cmake-modules \
-    qmake6 qtbase6-dev qt6-qmake
+    qmake6 qt6-base-dev
 
 # Qt6 / KF6 per la compilazione di sentinel-helper-kde e del KCM
 ensure_apt_installed \
@@ -122,7 +123,7 @@ if ! command -v cargo >/dev/null 2>&1; then
         rustup toolchain install stable
         export PATH="$HOME/.cargo/bin:$PATH"
     else
-        sudo -A apt-get install -y --no-install-recommends rustc cargo || true
+        sudo apt-get install -y --no-install-recommends rustc cargo || true
         if ! command -v cargo >/dev/null 2>&1; then
             step "Rust apt non disponibile o troppo vecchio, installo rustup…"
             curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable
