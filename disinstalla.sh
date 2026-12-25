@@ -68,6 +68,9 @@ sudo -A rm -f -- \
     /usr/lib/security/pam_sentinel.so \
     /usr/lib/sentinel-helper-kde \
     /usr/lib/$(uname -m)-linux-gnu/sentinel-helper-kde \
+    /usr/lib/$(uname -m)-linux-gnu/sentinel-config \
+    /usr/lib/$(uname -m)-linux-gnu/qt6/plugins/plasma/kcms/systemsettings/kcm_sentinel.so \
+    /usr/share/applications/kcm_sentinel.desktop \
     /usr/lib/sentinel-polkit-agent \
     /usr/lib/sentinel-broker \
     /usr/lib/systemd/user/sentinel-polkit-agent.service \
