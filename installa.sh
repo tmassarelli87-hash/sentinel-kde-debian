@@ -152,16 +152,36 @@ if ! command -v cargo >/dev/null 2>&1; then
     fail "cargo non trovata: installa Rust (MSRV 1.85) prima di procedere."
 fi
 
-cargo_min_ver_ok=0
-if cargo_ver="$(cargo --version 2>/dev/null | sed -E 's/.*([0-9]+\.[0-9]+\.[0-9]+).*/\1/')"; then
+# Verifica versione cargo: MSRV dichiarata 1.85, ma le dipendenze (zbus, time, zvariant)
+# richiedono >= 1.87/1.88. Se troppo vecchio, installo rustup con toolchain stabile.
+cargo_ver="$(cargo --version 2>/dev/null | sed -E 's/.*([0-9]+\.[0-9]+\.[0-9]+).*/\1/')"
+cargo_major="${cargo_ver%%.*}"
+cargo_minor="${cargo_ver#*.}"; cargo_minor="${cargo_minor%%.*}"
+cargo_ok=0
+if [[ "$cargo_major" -gt 1 ]] || { [[ "$cargo_major" -eq 1 && "$cargo_minor" -ge 88 ]]; }; then
+    cargo_ok=1
+fi
+if [[ $cargo_ok -ne 1 ]]; then
+    warn "cargo $cargo_ver troppo vecchio per le dipendenze (serve >= 1.88). Installo rustup stable…"
+    if command -v rustup >/dev/null 2>&1; then
+        rustup toolchain install stable
+        export PATH="$HOME/.cargo/bin:$PATH"
+    else
+        curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable
+        export PATH="$HOME/.cargo/bin:$PATH"
+    fi
+    cargo_ver="$(cargo --version 2>/dev/null | sed -E 's/.*([0-9]+\.[0-9]+\.[0-9]+).*/\1/')"
     cargo_major="${cargo_ver%%.*}"
     cargo_minor="${cargo_ver#*.}"; cargo_minor="${cargo_minor%%.*}"
-    if [[ "$cargo_major" -gt 1 ]] || { [[ "$cargo_major" -eq 1 && "$cargo_minor" -ge 85 ]]; }; then
-        cargo_min_ver_ok=1
-    fi
 fi
-if [[ $cargo_min_ver_ok -ne 1 ]]; then
-    fail "cargo versione $cargo_ver troppo vecchia: Sentinel richiede MSRV 1.85."
+
+# Verifica minima MSRV 1.85
+cargo_min_ok=0
+if [[ "$cargo_major" -gt 1 ]] || { [[ "$cargo_major" -eq 1 && "$cargo_minor" -ge 85 ]]; }; then
+    cargo_min_ok=1
+fi
+if [[ $cargo_min_ok -ne 1 ]]; then
+    fail "cargo $cargo_ver troppo vecchia: Sentinel richiede MSRV 1.85."
 fi
 
 # --- Versione e arch per il pacchetto .deb ---
