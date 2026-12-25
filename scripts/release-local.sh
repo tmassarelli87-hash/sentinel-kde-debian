@@ -106,6 +106,7 @@ build_bundle() {
     # Include KCM artifacts (built via cmake) so postinst can install them.
     mkdir -p "$b/kcm/kcm-build/bin/plasma/kcms/systemsettings"
     cp kcm/kcm-build/bin/plasma/kcms/systemsettings/kcm_sentinel.so "$b/kcm/kcm-build/bin/plasma/kcms/systemsettings/" 2>/dev/null || true
+    cp -a kcm/sentinel-config "$b/kcm/sentinel-config" 2>/dev/null || true
     cp -a config/. "$b/config/"
     cp -a packaging-kde/install.sh packaging-kde/uninstall.sh packaging-kde/packaging packaging-kde/scripts "$b/packaging-kde/"
     cp -a packaging/systemd packaging/dbus packaging/man "$b/packaging/" 2>/dev/null || true
