@@ -176,10 +176,19 @@ esac
 if [[ "$MODE" == "deb" ]]; then
     step "Modalità: creazione pacchetto .deb"
 
-    # cargo-deb per il pacchettizzamento .deb
+    # cargo-deb per il pacchettizzamento .deb (opzionale: se non disponibile,
+    # si crea comunque il bundle e si forniscono istruzioni manuali).
     if ! command -v cargo-deb >/dev/null 2>&1; then
-        step "Installo cargo-deb per il pacchettizzamento .deb…"
-        cargo install cargo-deb || fail "cargo-deb non disponibile. Installa manualmente: cargo install cargo-deb"
+        step "Tento di installare cargo-deb per il pacchettizzamento .deb…"
+        if ! cargo install cargo-deb 2>/dev/null; then
+            warn "cargo-deb non installabile (toolchain troppo vecchia o dipendenze mancanti)."
+            warn "Si creerà solo il bundle precompilato senza il .deb."
+            CARGO_DEB_AVAILABLE=0
+        else
+            CARGO_DEB_AVAILABLE=1
+        fi
+    else
+        CARGO_DEB_AVAILABLE=1
     fi
 
     step "Compilo il progetto (cargo build --release)…"
@@ -193,17 +202,33 @@ if [[ "$MODE" == "deb" ]]; then
     step "Assemblo il bundle precompilato…"
     ./scripts/release-local.sh --bundle
 
-    step "Creo il pacchetto .deb…"
-    ./scripts/release-local.sh --debrpm
+    if [[ $CARGO_DEB_AVAILABLE -eq 1 ]]; then
+        step "Creo il pacchetto .deb…"
+        ./scripts/release-local.sh --debrpm
+    fi
 
     echo ""
     echo "============================================================"
     echo " ISTRUZIONI PER L'INSTALLAZIONE DEL PACCHETTO .deb"
     echo "============================================================"
-    echo "Il pacchetto .deb è stato creato in dist/."
+    echo "Il bundle precompilato è stato creato in dist/."
     echo ""
-    echo "Per installarlo sul sistema di destinazione (Debian 13, $DEB_ARCH):"
-    echo "  sudo apt install ./dist/sentinel-kde_${VERSION}-1_${DEB_ARCH}.deb"
+    if [[ $CARGO_DEB_AVAILABLE -eq 1 ]]; then
+        echo "Il pacchetto .deb è stato creato in dist/."
+        echo ""
+        echo "Per installarlo sul sistema di destinazione (Debian 13, $DEB_ARCH):"
+        echo "  sudo apt install ./dist/sentinel-kde_${VERSION}-1_${DEB_ARCH}.deb"
+    else
+        echo "cargo-deb non è disponibile su questo sistema."
+        echo "Il bundle precompilato si trova in: dist/sentinel-kde-${VERSION}-${DEB_ARCH}-linux.tar.gz"
+        echo ""
+        echo "Per creare il .deb su un sistema con toolchain Rust >= 1.88:"
+        echo "  cargo install cargo-deb"
+        echo "  ./scripts/release-local.sh --debrpm"
+        echo ""
+        echo "Oppure installare manualmente estraendo il bundle e eseguendo:"
+        echo "  SENTINEL_SKIP_BUILD=1 ./packaging-kde/install.sh --no-sudo"
+    fi
     echo ""
     echo "Il pacchetto eseguirà automaticamente l'installazione completa:"
     echo "  - wiring PAM (polkit-1) con pam_sentinel.so"
