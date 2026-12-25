@@ -15,8 +15,13 @@ Procedi così:
   2. Esegui logout e login (o newgrp sudo)
   3. Rilancia: ./disinstalla.sh"
 fi
-systemctl --user is-active --quiet graphical-session.target ||
-    fail "La sessione grafica systemd non è attiva."
+
+if [[ -z "${SENTINEL_SKIP_ENV_CHECKS:-}" ]]; then
+    systemctl --user is-active --quiet graphical-session.target ||
+        fail "La sessione grafica systemd non è attiva."
+else
+    step "SENTINEL_SKIP_ENV_CHECKS attivo: salto controlli ambientali (test)."
+fi
 
 state=/var/lib/sentinel/install.state
 PACKAGE_PKG="sentinel-kde"

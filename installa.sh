@@ -18,18 +18,31 @@ fi
 # --- Verifica ambiente di esecuzione ---
 [[ $EUID -ne 0 ]] || fail "Avvia lo script come utente grafico, senza sudo."
 [[ -t 0 ]] || fail "Esegui lo script da un terminale interattivo."
-case $(dpkg --print-architecture) in
-    amd64) DEB_ARCH=amd64 ;;
-    arm64) DEB_ARCH=arm64 ;;
-    *) fail "Architettura non supportata: previste amd64 e arm64." ;;
-esac
-source /etc/os-release
-[[ ${ID:-} == debian && ${VERSION_ID:-} == 13 ]] || fail "Richiede Debian 13."
-[[ ${XDG_SESSION_TYPE:-} == wayland && ${XDG_CURRENT_DESKTOP:-} == *KDE* ]] ||
-    fail "Avvia lo script da una sessione KDE Wayland."
-[[ -n ${XDG_SESSION_ID:-} ]] || fail "Sessione grafica non identificata."
-[[ $(loginctl show-session "$XDG_SESSION_ID" -p Active --value) == yes ]] ||
-    fail "La sessione grafica non è attiva."
+
+if [[ -z "${SENTINEL_SKIP_ENV_CHECKS:-}" ]]; then
+    case $(dpkg --print-architecture) in
+        amd64) DEB_ARCH=amd64 ;;
+        arm64) DEB_ARCH=arm64 ;;
+        *) fail "Architettura non supportata: previste amd64 e arm64." ;;
+    esac
+    source /etc/os-release
+    [[ ${ID:-} == debian && ${VERSION_ID:-} == 13 ]] || fail "Richiede Debian 13."
+    [[ ${XDG_SESSION_TYPE:-} == wayland && ${XDG_CURRENT_DESKTOP:-} == *KDE* ]] ||
+        fail "Avvia lo script da una sessione KDE Wayland."
+    [[ -n ${XDG_SESSION_ID:-} ]] || fail "Sessione grafica non identificata."
+    [[ $(loginctl show-session "$XDG_SESSION_ID" -p Active --value) == yes ]] ||
+        fail "La sessione grafica non è attiva."
+else
+    step "SENTINEL_SKIP_ENV_CHECKS attivo: salto controlli ambientali (test)."
+    case $(dpkg --print-architecture) in
+        amd64) DEB_ARCH=amd64 ;;
+        arm64) DEB_ARCH=arm64 ;;
+        *) fail "Architettura non supportata: previste amd64 e arm64." ;;
+    esac
+    source /etc/os-release
+    [[ ${ID:-} == debian && ${VERSION_ID:-} == 13 ]] || fail "Richiede Debian 13."
+fi
+
 if ! id -nG | tr ' ' '\n' | grep -Fxq sudo; then
     fail "L'utente '$USER' non appartiene al gruppo sudo.
 
@@ -38,8 +51,11 @@ Procedi così:
   2. Esegui logout e login (o newgrp sudo)
   3. Rilancia: ./installa.sh"
 fi
-systemctl --user is-active --quiet graphical-session.target ||
-    fail "La sessione grafica systemd non è attiva."
+
+if [[ -z "${SENTINEL_SKIP_ENV_CHECKS:-}" ]]; then
+    systemctl --user is-active --quiet graphical-session.target ||
+        fail "La sessione grafica systemd non è attiva."
+fi
 
 # --- Scelta modalità operativa ---
 echo ""
