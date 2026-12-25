@@ -78,7 +78,6 @@ esac
 ensure_apt_installed() {
     local pkgs=("$@")
     local missing=()
-    local failed=()
     for p in "${pkgs[@]}"; do
         if [[ $(dpkg-query -W -f='${db:Status-Status}' "$p" 2>/dev/null || true) != "install ok installed" ]]; then
             missing+=("$p")
@@ -87,16 +86,18 @@ ensure_apt_installed() {
     if (( ${#missing[@]} > 0 )); then
         step "Installo dipendenze mancanti: ${missing[*]}"
         sudo apt-get update -qq
-        for p in "${missing[@]}"; do
-            if sudo apt-get install -y --no-install-recommends "$p" 2>/dev/null; then
-                : # installato con successo
-            else
-                warn "Pacchetto non trovato o non installabile: $p (verrà ignorato)"
-                failed+=("$p")
+        if ! sudo apt-get install -y --no-install-recommends "${missing[@]}" 2>/dev/null; then
+            warn "Installazione in blocco fallita, provo i pacchetti singolarmente…"
+            local failed=()
+            for p in "${missing[@]}"; do
+                if ! sudo apt-get install -y --no-install-recommends "$p" 2>/dev/null; then
+                    warn "Pacchetto non disponibile: $p (saltato)"
+                    failed+=("$p")
+                fi
+            done
+            if (( ${#failed[@]} > 0 )); then
+                warn "Pacchetti saltati: ${failed[*]}"
             fi
-        done
-        if (( ${#failed[@]} > 0 )); then
-            warn "Alcuni pacchetti non disponibili: ${failed[*]}"
         fi
     fi
 }
@@ -112,7 +113,7 @@ ensure_apt_installed \
 
 # Qt6 / KF6 per la compilazione di sentinel-helper-kde e del KCM
 ensure_apt_installed \
-    qt6-declarative-dev qt6-wayland-dev \
+    qt6-base-dev qt6-declarative-dev qt6-wayland-dev \
     kirigami-addons-dev libkf6qqc2desktopstyle-dev liblayershellqtinterface-dev \
     qt6-qpa-plugins \
     libkf6coreaddons-dev libkf6kcmutils-dev
@@ -127,6 +128,9 @@ ensure_apt_installed \
 
 # Python tomlkit per sentinel-config (backend KCM)
 ensure_apt_installed python3-tomlkit
+
+# Esporto QMAKE per cxx-qt (cerca il binario qmake, su Debian è qmake6)
+export QMAKE=qmake6
 
 # Rust toolchain (MSRV 1.85)
 if ! command -v cargo >/dev/null 2>&1; then
