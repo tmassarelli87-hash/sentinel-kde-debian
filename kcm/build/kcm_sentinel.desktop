@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-NoDisplay=true
-X-KDE-AliasFor=systemsettings
-Exec=systemsettings kcm_sentinel
-Icon=security-high
-Name=Sentinel Confirmation
-Name[it]=Conferma Sentinel

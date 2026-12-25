@@ -42,12 +42,23 @@ core
 
 # BMAD / Copilot scratch artifacts
 /.agents/
+/.claude/
+/_bmad/
+/_bmad-output/
 /skills-lock.json
 
 # cxx-qt qmlls config — generated, contains a machine-local buildDir
 .qmlls.ini
+/crates/sentinel-helper-kde/.qmlls.ini
 
+# Agent scratch / output folders
+/{output_folder}/
+/dist/
+
+# Build artifacts
 /deb-stage/
 /kcm-build/
+/kcm/build/
+/kcm/kcm-build/
 /debian/
 /*.deb
