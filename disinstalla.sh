@@ -7,8 +7,14 @@ step() { printf '==> %s\n' "$*"; }
 
 [[ $EUID -ne 0 ]] || fail "Avvia lo script come utente grafico, senza sudo."
 [[ -t 0 ]] || fail "Esegui lo script da un terminale interattivo."
-id -nG | tr ' ' '\n' | grep -Fxq sudo ||
-    fail "L'utente deve appartenere al gruppo sudo."
+if ! id -nG | tr ' ' '\n' | grep -Fxq sudo; then
+    fail "L'utente '$USER' non appartiene al gruppo sudo.
+
+Procedi così:
+  1. Da root: usermod -aG sudo $USER
+  2. Esegui logout e login (o newgrp sudo)
+  3. Rilancia: ./disinstalla.sh"
+fi
 systemctl --user is-active --quiet graphical-session.target ||
     fail "La sessione grafica systemd non è attiva."
 

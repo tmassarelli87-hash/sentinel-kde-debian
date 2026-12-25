@@ -30,8 +30,14 @@ source /etc/os-release
 [[ -n ${XDG_SESSION_ID:-} ]] || fail "Sessione grafica non identificata."
 [[ $(loginctl show-session "$XDG_SESSION_ID" -p Active --value) == yes ]] ||
     fail "La sessione grafica non è attiva."
-id -nG | tr ' ' '\n' | grep -Fxq sudo ||
-    fail "L'utente deve già appartenere al gruppo sudo."
+if ! id -nG | tr ' ' '\n' | grep -Fxq sudo; then
+    fail "L'utente '$USER' non appartiene al gruppo sudo.
+
+Procedi così:
+  1. Da root: usermod -aG sudo $USER
+  2. Esegui logout e login (o newgrp sudo)
+  3. Rilancia: ./installa.sh"
+fi
 systemctl --user is-active --quiet graphical-session.target ||
     fail "La sessione grafica systemd non è attiva."
 
