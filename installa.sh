@@ -5,6 +5,7 @@ cd -- "$(dirname -- "$0")"
 
 fail() { printf 'Errore: %s\n' "$*" >&2; exit 1; }
 step() { printf '==> %s\n' "$*"; }
+warn() { printf 'Attenzione: %s\n' "$*" >&2; }
 
 # --- Rilevamento installazione esistente ---
 if [[ -f /var/lib/sentinel/install.state ]] || \
@@ -77,6 +78,7 @@ esac
 ensure_apt_installed() {
     local pkgs=("$@")
     local missing=()
+    local failed=()
     for p in "${pkgs[@]}"; do
         if [[ $(dpkg-query -W -f='${db:Status-Status}' "$p" 2>/dev/null || true) != "install ok installed" ]]; then
             missing+=("$p")
@@ -85,7 +87,17 @@ ensure_apt_installed() {
     if (( ${#missing[@]} > 0 )); then
         step "Installo dipendenze mancanti: ${missing[*]}"
         sudo apt-get update -qq
-        sudo apt-get install -y --no-install-recommends "${missing[@]}"
+        for p in "${missing[@]}"; do
+            if sudo apt-get install -y --no-install-recommends "$p" 2>/dev/null; then
+                : # installato con successo
+            else
+                warn "Pacchetto non trovato o non installabile: $p (verrà ignorato)"
+                failed+=("$p")
+            fi
+        done
+        if (( ${#failed[@]} > 0 )); then
+            warn "Alcuni pacchetti non disponibili: ${failed[*]}"
+        fi
     fi
 }
 
@@ -94,13 +106,13 @@ step "Verifico e installo le dipendenze di sistema…"
 # Strumenti di compilazione di base
 ensure_apt_installed \
     build-essential pkg-config libpam0g-dev \
-    libxkbcommon-dev libwayland-dev libfontconfig1-dev libfreetype6-dev \
+    libxkbcommon-dev libwayland-dev libfontconfig1-dev libfreetype-dev \
     mold git tar gzip curl ca-certificates cmake extra-cmake-modules \
-    qmake6 qt6-base-dev
+    qmake6 qt6-base-dev qt6-base-private-dev
 
 # Qt6 / KF6 per la compilazione di sentinel-helper-kde e del KCM
 ensure_apt_installed \
-    qt6-base-dev qt6-declarative-dev qt6-wayland-dev \
+    qt6-declarative-dev qt6-wayland-dev \
     kirigami-addons-dev libkf6qqc2desktopstyle-dev liblayershellqtinterface-dev \
     qt6-qpa-plugins \
     libkf6coreaddons-dev libkf6kcmutils-dev
