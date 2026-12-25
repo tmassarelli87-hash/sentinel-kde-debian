@@ -81,6 +81,7 @@ INSTALL_OK=0
 
 INSTALL_SUDO=0      # guard sudo / sudo -i / su by default; --enable-sudo opts in
 FORCE_BUILD=0       # default: reuse target/release if present; --rebuild forces a build
+SKIP_BUILD=0        # set via SENTINEL_SKIP_BUILD=1 env (e.g. deb postinst with prebuilt bundle)
 for arg in "$@"; do
     case "$arg" in
         --no-sudo)     INSTALL_SUDO=0 ;;
@@ -91,6 +92,7 @@ for arg in "$@"; do
         *) error "Unknown flag: $arg (try --help)" ;;
     esac
 done
+[[ "${SENTINEL_SKIP_BUILD:-0}" == "1" ]] && SKIP_BUILD=1
 
 # -------------- invoking user (for build + systemd --user) -----------------
 
@@ -278,7 +280,9 @@ artifacts_present() {
 kcm_artifacts_present() {
     [[ -f kcm/kcm-build/bin/plasma/kcms/systemsettings/kcm_sentinel.so ]]
 }
-if [[ $FORCE_BUILD -eq 0 ]] && artifacts_present && kcm_artifacts_present; then
+if [[ $SKIP_BUILD -eq 1 ]]; then
+    step "SENTINEL_SKIP_BUILD=1: salto compilazione, uso artefatti preesistenti."
+elif [[ $FORCE_BUILD -eq 0 ]] && artifacts_present && kcm_artifacts_present; then
     step "Using existing target/release artifacts and KCM build (pass --rebuild to force a build)."
 else
     step "Building (cargo --release)${BUILD_USER:+ as $BUILD_USER}…"

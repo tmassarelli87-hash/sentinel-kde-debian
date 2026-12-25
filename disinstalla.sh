@@ -50,7 +50,7 @@ fi
 # --- Disinstalla pacchetto .deb se presente ---
 if [[ "$MODE" == "deb" ]]; then
     step "Rimuovo il pacchetto .deb $PACKAGE_PKG…"
-    sudo -A apt-get remove -y --purge "$PACKAGE_PKG" || fail "Impossibile rimuovere il pacchetto .deb."
+    sudo apt-get remove -y --purge "$PACKAGE_PKG" || fail "Impossibile rimuovere il pacchetto .deb."
     echo ""
     echo "Il pacchetto .deb ha eseguito il ripristino automatico dei file originali"
     echo "e del wiring PAM tramite i suoi script pre/post-rimozione."
@@ -61,8 +61,8 @@ fi
 if [[ "$MODE" == "direct" ]]; then
     if [[ -f packaging-kde/uninstall.sh ]]; then
         step "Eseguo il ripristino tramite packaging-kde/uninstall.sh…"
-        sudo -A apt-get update -qq >/dev/null 2>&1 || true
-        sudo -A apt-get install -y --no-install-recommends runuser >/dev/null 2>&1 || true
+        sudo apt-get update -qq >/dev/null 2>&1 || true
+        sudo apt-get install -y --no-install-recommends runuser >/dev/null 2>&1 || true
         sudo -v
         sudo ./packaging-kde/uninstall.sh -y || fail "Il ripristino tramite uninstall.sh ha fallito."
     else
@@ -74,7 +74,7 @@ fi
 step "Verifico e rimuovo eventuali residui di Sentinel…"
 sudo -v
 
-sudo -A rm -f -- \
+sudo rm -f -- \
     /usr/lib64/security/pam_sentinel.so \
     /usr/lib/security/pam_sentinel.so \
     /usr/lib/sentinel-helper-kde \
@@ -105,9 +105,9 @@ sudo -A rm -f -- \
 if grep -q 'pam_sentinel\.so' /etc/pam.d/polkit-1 2>/dev/null; then
     step "Rimuovo pam_sentinel.so da /etc/pam.d/polkit-1…"
     if [[ -f /etc/pam.d/polkit-1.pre-sentinel.bak ]]; then
-        sudo -A mv -f -- /etc/pam.d/polkit-1.pre-sentinel.bak /etc/pam.d/polkit-1
+        sudo mv -f -- /etc/pam.d/polkit-1.pre-sentinel.bak /etc/pam.d/polkit-1
     else
-        sudo -A sed -i '/pam_sentinel\.so/d' /etc/pam.d/polkit-1
+        sudo sed -i '/pam_sentinel\.so/d' /etc/pam.d/polkit-1
     fi
 fi
 
@@ -122,11 +122,11 @@ runuser -u "$USER" -- env \
     DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus" \
     systemctl --user start plasma-polkit-agent.service 2>/dev/null || true
 
-sudo -A systemctl daemon-reload 2>/dev/null || true
-sudo -A systemctl reload dbus.service 2>/dev/null || sudo -A systemctl reload dbus-broker.service 2>/dev/null || true
-sudo -A systemctl try-restart polkit.service 2>/dev/null || true
-sudo -A rm -rf -- /run/sentinel 2>/dev/null || true
-sudo -A rm -rf -- /var/lib/sentinel 2>/dev/null || true
+sudo systemctl daemon-reload 2>/dev/null || true
+sudo systemctl reload dbus.service 2>/dev/null || sudo systemctl reload dbus-broker.service 2>/dev/null || true
+sudo systemctl try-restart polkit.service 2>/dev/null || true
+sudo rm -rf -- /run/sentinel 2>/dev/null || true
+sudo rm -rf -- /var/lib/sentinel 2>/dev/null || true
 
 echo ""
 echo "============================================================"

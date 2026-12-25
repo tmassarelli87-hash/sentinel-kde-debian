@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/bash
 # SPDX-FileCopyrightText: 2026 Atay Özcan <atay@oezcan.me>
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Sentinel-KDE .deb post-install. The package ships a prebuilt bundle
@@ -8,6 +8,24 @@
 # the Arch package; opt into sudo/su separately.
 set -e
 [ "$1" = configure ] || exit 0
+
+# cargo/Rust potrebbe non essere nel PATH durante l'esecuzione di dpkg
+# (non eredita l'ambiente dell'utente che ha lanciato apt). Cerco i path tipici.
+if ! command -v cargo >/dev/null 2>&1; then
+    for cargo_dir in "${HOME:-/root}/.cargo/bin" "/usr/local/cargo/bin" "/root/.cargo/bin"; do
+        if [ -x "$cargo_dir/cargo" ]; then
+            export PATH="$cargo_dir:$PATH"
+            break
+        fi
+    done
+    # Fallback: cerca in home di altri utenti
+    if ! command -v cargo >/dev/null 2>&1; then
+        for d in /home/*/.cargo/bin; do
+            [ -d "$d" ] && [ -x "$d/cargo" ] && { export PATH="$d:$PATH"; break; }
+        done
+    fi
+fi
+
 D=/usr/lib/sentinel-kde
 rm -rf "$D/src"
 mkdir -p "$D/src"
