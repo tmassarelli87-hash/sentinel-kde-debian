@@ -25,53 +25,66 @@ Sentinel si inserisce nel percorso di autenticazione PAM e polkit: quando un'azi
 
 ## 📦 Installazione
 
-Sentinel si installa tramite lo script `install.sh` nella cartella `packaging-kde/`. Lo script è **transazionale**: ogni modifica viene registrata e, in caso di errore, esegue automaticamente il rollback allo stato precedente.
+Sentinel si installa tramite lo script `installa.sh` nella radice del repository. Lo script rileva se Sentinel è già installato e, in caso contrario, chiede se installare direttamente nel sistema o creare solo il pacchetto `.deb`.
+
+> **Non usare `pkexec` o `sudo` per avviare `installa.sh`:** deve essere eseguito come utente grafico da un terminale interattivo nella sessione KDE Wayland.
 
 ### Prerequisiti (Debian 13)
 
-Prima di compilare, installa le dipendenze di compilazione per Qt6 e KDE Frameworks 6:
+Assicurati di essere in una sessione **Plasma 6 Wayland** e che il tuo utente appartenga al gruppo `sudo`. Le dipendenze di compilazione vengono installate automaticamente da `installa.sh` se mancanti.
 
-```bash
-sudo apt update
-sudo apt install -y \
-    build-essential cargo rustc \
-    cmake extra-cmake-modules \
-    libqt6core6 libqt6qml6 libqt6quick6 \
-    qtbase6-dev qtdeclarative6-dev \
-    libkf6coreaddons-dev libkf6kcmutils-dev \
-    libkf6kirigami2-dev qt6-qmake \
-    python3-tomlkit libpam0g-dev \
-    libpolkit-agent-1-dev libpolkit-gobject-1-dev \
-    dbus dbus-x11
-```
-
-Nota: `python3-tomlkit` è obbligatorio — senza di esso `sentinel-config` (il backend di configurazione usato dal KCM) non parte.
-
-### Installazione da sorgente
+### Installazione diretta nel sistema
 
 ```bash
 # 1. Clona il repository
 git clone https://github.com/tmassarelli87-hash/sentinel-kde-debian.git
 cd sentinel-kde-debian
 
-# 2. Installa le dipendenze di sistema (vedi sopra)
+# 2. Avvia l'installazione come utente grafico (da terminale, senza sudo)
+./installa.sh
 
-# 3. Avvia l'installazione come root (pkexec consiglia l'elevazione via polkit)
-pkexec ./packaging-kde/install.sh
-
-# 4. Al termine, esci e rientra nella sessione Plasma
-#    (o riavvia) perché l'agente polkit di Sentinel si attivi.
+# 3. Scegli 1) Installa nel sistema quando richiesto
+# 4. Scrivi CONFERMO per procedere
+# 5. Esci e rientra nella sessione Plasma (o riavvia)
 ```
 
-L'installer compila il backend Rust (`cargo build --release`), compila il modulo KCM (cmake), installa file, wiring PAM, regole polkit e il modulo in **Impostazioni di sistema → Sicurezza e privacy → Sentinel**.
+Lo script installa le dipendenze, compila il backend Rust e il modulo KCM, esegue i test del workspace e installa i file, il wiring PAM, le regole polkit e il modulo in **Impostazioni di sistema → Sicurezza e privacy → Sentinel**.
+
+### Creazione del pacchetto `.deb`
+
+Se preferisci distribuire o installare successivamente senza modificare il sistema corrente:
+
+```bash
+./installa.sh
+# Scegli 2) Crea solo il pacchetto .deb
+```
+
+Il pacchetto `.deb` viene creato in `dist/`. Per installarlo sul sistema di destinazione:
+
+```bash
+sudo apt install ./dist/sentinel-kde_<versione>-1_amd64.deb
+```
+
+Il pacchetto esegue automaticamente l'installazione completa (wiring PAM, agent systemd --user, broker, configurazione e KCM). Per disinstallarlo:
+
+```bash
+sudo apt remove sentinel-kde
+```
 
 ### Disinstallazione
 
+Per riportare il sistema allo stato default del sistema operativo:
+
 ```bash
-pkexec ./packaging-kde/disinstalla.sh
+./disinstalla.sh
 ```
 
-Ripristina tutti i file originali (backup `.pre-sentinel.bak`) e rimuove il modulo PAM.
+Lo script rileva se Sentinel è installato direttamente oppure tramite pacchetto `.deb`:
+
+* **Installazione diretta:** ripristina i file originali dai backup `.pre-sentinel.bak`, rimuove `pam_sentinel.so` da `/etc/pam.d/polkit-1`, ferma/disable l'agente di Sentinel e riattiva l'agente polkit di KDE.
+* **Pacchetto `.deb`:** rimuove il pacchetto con `apt`, i cui script pre/post-rimozione eseguono automaticamente il ripristino dei file originali e del wiring PAM.
+
+Al termine, esci e rientra nella sessione Plasma (o riavvia) perché l'agente polkit di KDE torni attivo.
 
 ---
 
